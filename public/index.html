@@ -142,16 +142,25 @@
 
   /* ---------- install guide (Safari only) ---------- */
   #installView { padding-top: .6rem; }
-  .inst-head { text-align: center; margin-bottom: .9rem; }
-  .inst-head img { width: 3.2rem; height: 3.2rem; border-radius: .8rem; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
-  .inst-head h1 { font-family: var(--serif); font-weight: 500; font-size: 1.75rem; line-height: 1.15; margin: .5rem 0 .35rem; }
-  .inst-head p { color: var(--muted); font-size: .84rem; line-height: 1.45; }
-  .inst-langs { margin-bottom: .8rem; }
+  /* Safari's menus cover the bottom half of the screen, so every step is listed up top. */
+  .inst-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 .75rem; margin-bottom: .75rem; }
+  .inst-head img { width: 2.6rem; height: 2.6rem; border-radius: .65rem; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .inst-head h1 { font-family: var(--serif); font-weight: 500; font-size: 1.55rem; line-height: 1.15; margin: 0; }
+  .inst-head p { grid-column: 1 / -1; margin-top: .45rem; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+  .inst-list { list-style: none; counter-reset: s; display: grid; gap: .4rem; margin: 0 0 .9rem; padding: 0; }
+  .inst-list li { counter-increment: s; display: flex; align-items: center; gap: .65rem; padding: .55rem .75rem; border-radius: .85rem;
+    background: var(--card); border: 1px solid var(--faint); font-size: .88rem; line-height: 1.35; cursor: pointer; transition: background .2s, border-color .2s; }
+  .inst-list li::before { content: counter(s); flex: none; width: 1.45rem; height: 1.45rem; border-radius: 50%; display: grid; place-items: center;
+    font: 600 .75rem var(--sans); background: var(--faint); }
+  .inst-list li.on { background: color-mix(in srgb, var(--glow) 14%, transparent); border-color: color-mix(in srgb, var(--glow) 55%, transparent); }
+  .inst-list li.on::before { background: var(--glow); color: #1a1222; }
+  .inst-list b { font-weight: 600; color: var(--glow); }
+  .inst-langs { margin-top: 1rem; }
   .inst-langs button { padding: .32rem 0; font-size: .78rem; }
   .inst-step { margin-bottom: .5rem; font: 600 .68rem var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--glow); }
   .inst-text { font-size: .92rem; line-height: 1.5; min-height: 4.5em; margin: .6rem 0 .6rem; }
   .inst-text b { font-weight: 600; color: var(--glow); }
-  .inst-dots { display: flex; justify-content: center; gap: .45rem; margin: .2rem 0 1rem; }
+  .inst-dots { display: flex; justify-content: center; gap: .45rem; margin: .8rem 0 .8rem; }
   .inst-dots i { width: .45rem; height: .45rem; border-radius: 50%; background: var(--faint); transition: all .25s; }
   .inst-dots i.on { background: var(--ink); width: 1.3rem; border-radius: .3rem; }
   .inst-nav { display: grid; grid-template-columns: 1fr 2fr; gap: .6rem; }
@@ -161,7 +170,7 @@
   .inst-done .tick { width: 3.2rem; height: 3.2rem; margin: 0 auto .8rem; border-radius: 50%; display: grid; place-items: center; background: var(--glow); color: #1a1222; font-size: 1.6rem; }
   .inst-done p { line-height: 1.55; }
   /* mock iPhone UI, light like Safari's own */
-  .mock { position: relative; height: 10rem; border-radius: 1rem; overflow: hidden; background: #f2f2f7; color: #111;
+  .mock { position: relative; height: 9.5rem; border-radius: 1rem; overflow: hidden; background: #f2f2f7; color: #111;
     font: 400 .78rem -apple-system, system-ui, sans-serif; animation: fadeIn .3s; }
   .mock .page { position: absolute; inset: 0 0 auto; height: 100%; background: linear-gradient(180deg, var(--bg2), var(--bg1)); opacity: .9; }
   .mock .hl { outline: 2.5px solid var(--glow); outline-offset: 2px; border-radius: .5rem; animation: pulse 1.4s ease-in-out infinite; }
@@ -292,14 +301,14 @@
     <h1 data-i18n="instTitle"></h1>
     <p data-i18n="instIntro"></p>
   </div>
-  <div class="seg langs inst-langs" id="instLangs"></div>
+  <ol class="inst-list" id="instList"></ol>
   <section class="card" id="instCard">
     <div class="inst-step" id="instStep"></div>
     <div class="mock" id="instMock"></div>
-    <p class="inst-text" id="instText"></p>
     <div class="inst-dots" id="instDots"></div>
     <div class="inst-nav"><button class="btn ghost" id="instBack"></button><button class="btn" id="instNext"></button></div>
   </section>
+  <div class="seg langs inst-langs" id="instLangs"></div>
   <button class="inst-skip" id="instSkip" data-i18n="instSkip"></button>
   <svg id="instPointer" hidden viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v15m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </main>

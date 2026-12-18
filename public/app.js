@@ -442,11 +442,12 @@
     () => `<div class="m-home">${Array.from({ length: 6 }, () => '<div><i></i>&nbsp;</div>').join('')}
          <div><img class="hl" src="${ICON}" alt="">Sandhyā</div><div><i></i>&nbsp;</div></div>`,
   ];
-  const texts = () => [safari27 ? 'inst1Ios27' : newSafari ? 'inst1New' : 'inst1Old', 'inst2', newSafari ? 'inst3New' : 'inst3Old', 'inst4'];
+  const texts = () => [safari27 ? 'instS1Ios27' : newSafari ? 'instS1New' : 'instS1Old', 'instS2', newSafari ? 'instS3New' : 'instS3Old', 'instS4'];
 
   function renderInstall() {
     const n = mocks.length;
     const ptr = $('instPointer');
+    $('instList').innerHTML = texts().map((k, i) => `<li data-i="${i}" class="${!instDone && i === instStep ? 'on' : ''}"><span>${t(k)}</span></li>`).join('');
     if (instDone) {
       $('instCard').innerHTML = `<div class="inst-done"><div class="tick">✓</div><p>${t('instAllSet')}</p></div>
         <div class="inst-nav" style="grid-template-columns:1fr"><button class="btn ghost" id="instAgain">${t('instBack')}</button></div>`;
@@ -456,7 +457,6 @@
     }
     $('instStep').textContent = t('instStep', { n: instStep + 1, total: n });
     $('instMock').innerHTML = mocks[instStep]();
-    $('instText').innerHTML = t(texts()[instStep]);
     $('instDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i === instStep ? 'on' : ''}"></i>`).join('');
     $('instBack').textContent = t('instBack');
     $('instBack').style.visibility = instStep ? '' : 'hidden';
@@ -467,6 +467,12 @@
   }
   const cardHTML = $('instCard').innerHTML;
   function restoreCard() { $('instCard').innerHTML = cardHTML; wireInstall(); }
+  $('instList').onclick = (e) => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    if (instDone) { instDone = false; restoreCard(); }
+    instStep = +li.dataset.i; renderInstall();
+  };
   function go(d) {
     const n = mocks.length;
     if (instStep + d >= n) { instDone = true; }
