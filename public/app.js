@@ -11,7 +11,8 @@
   let loc = load(LOC_KEY);
 
   // ---------- language ----------
-  let lang = load(LANG_KEY) || I18N.detect(navigator.languages);
+  let lang = load(LANG_KEY);
+  if (!I18N.LANGS.some((l) => l.code === lang)) lang = I18N.detect(navigator.languages);
   const t = (key, vars) => I18N.t(lang, key, vars);
   const nameOf = (x) => I18N.sandhyaName(lang, x.key);
   const ruleOf = (x) => I18N.rule(lang, x.key);
