@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=Noto+Serif+Devanagari:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Serif+Tamil:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&family=Noto+Serif+Telugu:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Serif+Kannada:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=Noto+Serif+Devanagari:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Serif+Tamil:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&family=Noto+Serif+Telugu:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Serif+Kannada:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;500;600&family=Noto+Serif+Malayalam:wght@400;500;600&family=Noto+Sans+Malayalam:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg1: #0e0c1d; --bg2: #2a1f45; --glow: #f2a65a;
@@ -125,12 +125,14 @@
   .langs button:lang(ta) { font-family: 'Noto Sans Tamil', sans-serif; }
   .langs button:lang(te) { font-family: 'Noto Sans Telugu', sans-serif; }
   .langs button:lang(kn) { font-family: 'Noto Sans Kannada', sans-serif; }
+  .langs button:lang(ml) { font-family: 'Noto Sans Malayalam', sans-serif; }
 
   /* Indic scripts: matching Noto faces, no letter-spacing (it breaks conjuncts), no fake italics. */
   body[data-lang="sa"], body[data-lang="hi"] { --serif: 'Cormorant Garamond', 'Noto Serif Devanagari', serif; --sans: 'Inter', 'Noto Sans Devanagari', sans-serif; }
   body[data-lang="ta"] { --serif: 'Cormorant Garamond', 'Noto Serif Tamil', serif; --sans: 'Inter', 'Noto Sans Tamil', sans-serif; }
   body[data-lang="te"] { --serif: 'Cormorant Garamond', 'Noto Serif Telugu', serif; --sans: 'Inter', 'Noto Sans Telugu', sans-serif; }
   body[data-lang="kn"] { --serif: 'Cormorant Garamond', 'Noto Serif Kannada', serif; --sans: 'Inter', 'Noto Sans Kannada', sans-serif; }
+  body[data-lang="ml"] { --serif: 'Cormorant Garamond', 'Noto Serif Malayalam', serif; --sans: 'Inter', 'Noto Sans Malayalam', sans-serif; }
   body:not([data-lang="en"]) :is(.eyebrow, .card h2, .sun span, .row .pill) { letter-spacing: .02em; text-transform: none; font-size: .78rem; }
   body:not([data-lang="en"]) .verse { font-style: normal; font-size: 1rem; line-height: 1.75; }
   body:not([data-lang="en"]) :is(.hero h1) { font-size: 2.1rem; line-height: 1.35; }
