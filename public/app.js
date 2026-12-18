@@ -147,7 +147,7 @@
 
     if (st.active) {
       $('eyebrow').textContent = t('uttamaNow');
-      $('count').innerHTML = countdown(hero.end - now) + `<small> ${t('left')}</small>`;
+      $('count').innerHTML = countdown(hero.end - now) + `<small>${t('left')}</small>`;
       $('window').innerHTML = t('offerBefore', { t: fmt(hero.end) });
     } else {
       const sameDay = hero.start.toDateString() === now.toDateString();
