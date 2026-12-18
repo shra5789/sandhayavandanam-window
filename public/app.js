@@ -41,9 +41,47 @@
     return `${Math.abs(l.lat).toFixed(2)}° ${ns} · ${Math.abs(l.lng).toFixed(2)}° ${ew}`;
   }
 
+  const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const placeFor = (l) => `${l.lat.toFixed(3)},${l.lng.toFixed(3)}`;
+
+  function renderLoc(text) {
+    const el = $('loc');
+    el.innerHTML = ARROW + `<span>${esc(text || (loc.place && loc.placeKey === placeFor(loc) ? loc.place : locLabel(loc)))}</span>`;
+    el.title = locLabel(loc) + ' · tap to update';
+  }
+
+  // City name for the coordinates used in the calculations (looked up once per location).
+  async function lookupPlace() {
+    if (!loc || (loc.place && loc.placeKey === placeFor(loc))) return;
+    const { lat, lng } = loc;
+    const sources = [
+      async () => {
+        const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
+        const j = await r.json();
+        return j.city || j.locality || j.principalSubdivision;
+      },
+      async () => {
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
+        const a = (await r.json()).address || {};
+        return a.city || a.town || a.village || a.hamlet || a.suburb || a.county || a.state;
+      },
+    ];
+    for (const src of sources) {
+      try {
+        const name = await src();
+        if (name && loc.lat === lat && loc.lng === lng) {
+          loc.place = String(name).slice(0, 60); loc.placeKey = placeFor(loc);
+          save(LOC_KEY, loc); renderLoc();
+          return;
+        }
+      } catch { /* try the next source */ }
+    }
+  }
+
   function locate() {
     if (!navigator.geolocation) { $('locErr').textContent = 'Location is not available in this browser.'; return; }
-    $('loc').textContent = 'Locating…';
+    if (loc) renderLoc('Locating…'); else $('loc').textContent = 'Locating…';
     navigator.geolocation.getCurrentPosition(
       (p) => {
         loc = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now() };
@@ -55,7 +93,7 @@
         $('locErr').textContent = err.code === 1
           ? 'Location permission was denied. Allow it in Settings → Privacy & Security → Location Services → Safari Websites.'
           : 'Could not get your location. Try again.';
-        if (loc) $('loc').textContent = locLabel(loc); else showNeedLoc();
+        if (loc) renderLoc(); else showNeedLoc();
       },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 30 * 60 * 1000 }
     );
@@ -310,7 +348,8 @@
   let tick;
   function start() {
     $('needLoc').hidden = true; $('app').hidden = false;
-    $('loc').textContent = locLabel(loc);
+    renderLoc();
+    lookupPlace();
     lastRowsKey = '';
     render();
     clearInterval(tick);
