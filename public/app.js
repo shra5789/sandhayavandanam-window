@@ -80,7 +80,7 @@
 
   const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const placeFor = (l) => `w:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // w: city limits everywhere, then US postal city
+  const placeFor = (l) => `w2:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // w: city limits everywhere, then US postal city
 
   function renderLoc(text) {
     const el = $('loc');
@@ -104,6 +104,10 @@
         try {
           const r2 = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
           const a = (await r2.json()).address || {};
+          // Peru: a city like Lima is a province of district municipalities
+          // (La Victoria, Miraflores…); people name the city, so show "Lima".
+          const prov = a.country_code === 'pe' && /^Province of (.+)$/.exec(a.region || '');
+          if (prov) return prov[1];
           const muni = a.city || a.town || a.village;
           if (muni && !NOT_A_CITY.test(muni)) return muni;
         } catch { /* fall through */ }
