@@ -65,7 +65,7 @@
 
   const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const placeFor = (l) => `c:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // c: city-first names
+  const placeFor = (l) => `z:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // z: US postal-city names
 
   function renderLoc(text) {
     const el = $('loc');
@@ -81,6 +81,15 @@
       async () => {
         const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
         const j = await r.json();
+        // US: show the postal city of the ZIP code (e.g. "Cypress"), since in
+        // unincorporated areas `city` is a census division such as "Northwest Harris".
+        if (j.countryCode === 'US' && /^\d{5}$/.test(j.postcode || '')) {
+          try {
+            const z = await (await fetch(`https://api.zippopotam.us/us/${j.postcode}`)).json();
+            const name = z.places && z.places[0] && z.places[0]['place name'];
+            if (name) return name;
+          } catch { /* fall back to the city below */ }
+        }
         return j.city || j.locality || j.principalSubdivision;
       },
       async () => {

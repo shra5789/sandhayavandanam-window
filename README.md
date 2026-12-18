@@ -24,7 +24,7 @@ iOS (16.4 and later) delivers web-app notifications only through push from a ser
 
 The app sends your location to the server again each time you open it, so the reminders follow you when you travel.
 
-The city name in the top corner comes from looking up those same coordinates with BigDataCloud's free reverse-geocoding service, or OpenStreetMap Nominatim if that fails. It's looked up only when your location changes, and the coordinates are shown instead if the lookup fails.
+The city name in the top corner comes from looking up those same coordinates with BigDataCloud's free reverse-geocoding service, or OpenStreetMap Nominatim if that fails. In the US it shows the postal city of the ZIP code instead (from Zippopotam.us), so unincorporated areas read e.g. "Cypress" rather than a census division. It's looked up only when your location changes, and the coordinates are shown instead if the lookup fails.
 
 ## Deploy (one time)
 
