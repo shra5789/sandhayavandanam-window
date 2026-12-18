@@ -65,7 +65,7 @@
 
   const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const placeFor = (l) => `${l.lat.toFixed(2)},${l.lng.toFixed(2)}`;
+  const placeFor = (l) => `p2:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // p2: most-specific names
 
   function renderLoc(text) {
     const el = $('loc');
@@ -81,12 +81,12 @@
       async () => {
         const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
         const j = await r.json();
-        return j.city || j.locality || j.principalSubdivision;
+        return j.locality || j.city || j.principalSubdivision; // most specific first
       },
       async () => {
-        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=${lat}&lon=${lng}`);
         const a = (await r.json()).address || {};
-        return a.city || a.town || a.village || a.hamlet || a.suburb || a.county || a.state;
+        return a.neighbourhood || a.hamlet || a.quarter || a.suburb || a.village || a.town || a.city || a.county || a.state;
       },
     ];
     for (const src of sources) {
@@ -192,7 +192,10 @@
   const isIPad = isIOS && !/iPhone|iPod/.test(ua);
   const isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
   // Safari 26 moved Share behind the ••• button and added "Open as Web App".
-  const newSafari = +((ua.match(/Version\/(\d+)/) || [])[1] || 0) >= 26;
+  const safariVer = +((ua.match(/Version\/(\d+)/) || [])[1] || 0);
+  const newSafari = safariVer >= 26;
+  // Safari 27 moved the page menu to a ≡ button inside the address bar.
+  const safari27 = safariVer >= 27;
   const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -420,7 +423,11 @@
   const host = location.host.split('.')[0] || 'sandhya';
   let instStep = 0, instDone = false;
   const mocks = [
-    () => newSafari
+    () => safari27
+      ? `<div class="page"></div>
+         <div class="m-menu left"><div class="hl">Share ${SHARE_SVG}</div><div>Copy</div><div>Add Bookmark</div></div>
+         <div class="m-bar"><div class="m-round">‹</div><div class="m-pill dark"><span class="m-icon hl">≡</span><span class="m-host">${host}…</span><span>↻</span></div><div class="m-round">⧉</div></div>`
+      : newSafari
       ? `<div class="page"></div>
          <div class="m-menu"><div>Copy</div><div class="hl">Share ${SHARE_SVG}</div><div>Add Bookmark</div></div>
          <div class="m-bar"><div class="m-round">‹</div><div class="m-pill">🔒 ${host}…</div><div class="m-round hl">•••</div></div>`
@@ -435,7 +442,7 @@
     () => `<div class="m-home">${Array.from({ length: 6 }, () => '<div><i></i>&nbsp;</div>').join('')}
          <div><img class="hl" src="${ICON}" alt="">Sandhyā</div><div><i></i>&nbsp;</div></div>`,
   ];
-  const texts = () => [newSafari ? 'inst1New' : 'inst1Old', 'inst2', newSafari ? 'inst3New' : 'inst3Old', 'inst4'];
+  const texts = () => [safari27 ? 'inst1Ios27' : newSafari ? 'inst1New' : 'inst1Old', 'inst2', newSafari ? 'inst3New' : 'inst3Old', 'inst4'];
 
   function renderInstall() {
     const n = mocks.length;
@@ -456,7 +463,7 @@
     $('instNext').textContent = t(instStep === n - 1 ? 'instDone' : 'instNext');
     // On iPhone Safari the button is in the bottom bar: point at it.
     ptr.toggleAttribute('hidden', !(instStep === 0 && isSafari && !isIPad));
-    ptr.setAttribute('class', newSafari ? 'right' : 'center');
+    ptr.setAttribute('class', safari27 ? 'menu27' : newSafari ? 'right' : 'center');
   }
   const cardHTML = $('instCard').innerHTML;
   function restoreCard() { $('instCard').innerHTML = cardHTML; wireInstall(); }
