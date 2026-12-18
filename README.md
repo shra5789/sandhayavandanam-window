@@ -10,6 +10,10 @@ A home-screen web app for iPhone. It counts down to the next trikāla sandhyāva
 
 1 ghaṭikā = 24 minutes. Sunrise, solar noon and sunset are calculated from your location, so no weather service is needed.
 
+## Languages
+
+English (IAST), संस्कृतम्, தமிழ், తెలుగు, ಕನ್ನಡ and हिन्दी, chosen under *Language* in the app. The choice applies to the screen, the notifications and the Calendar events. All text lives in `public/i18n.js`. Sanskrit terms are written once in IAST and transliterated into each script. Tamil uses Grantha letters and superscript numbers (ஸந்த்⁴யா), Telugu and Kannada write a nasal before a consonant as an anusvara (సంధ్యా), and Sanskrit keeps the full conjunct (सन्ध्या).
+
 ## How the notifications work
 
 iOS (16.4 and later) delivers web-app notifications only through push from a server, so the app comes with a small [Cloudflare Worker](https://developers.cloudflare.com/workers/), free tier:

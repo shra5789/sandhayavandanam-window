@@ -3,7 +3,8 @@
 // the exact moment of each reminder (30, 15 and 0 minutes before uttama kāla).
 import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, sendPush } from './push.js';
-import { remindersFor, message } from './reminders.js';
+import { remindersFor, message, testMessage } from './reminders.js';
+import '../public/i18n.js';
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -48,6 +49,7 @@ export class Scheduler extends DurableObject {
       lat: body.lat, lng: body.lng,
       tz: typeof body.tz === 'string' ? body.tz.slice(0, 64) : 'UTC',
       hour12: body.hour12 !== false,
+      lang: globalThis.I18N.lang(body.lang).code,
       updated: Date.now(),
     });
     if (origin) await this.ctx.storage.put('subject', origin);
@@ -65,9 +67,7 @@ export class Scheduler extends DurableObject {
     const key = await subKey(endpoint);
     const s = await this.ctx.storage.get(key);
     if (!s) return { ok: false, error: 'not subscribed' };
-    const r = await sendPush(s.subscription, JSON.stringify({
-      title: 'Sandhyāvandanam', body: 'Notifications are working. You will be reminded 30, 15 and 0 minutes before each uttama kāla.', tag: 'test',
-    }), await this.vapid(), await this.subject());
+    const r = await sendPush(s.subscription, JSON.stringify(testMessage(s)), await this.vapid(), await this.subject());
     if (r.gone) await this.ctx.storage.delete(key);
     return { ok: r.ok, status: r.status, error: r.text || undefined };
   }

@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const LOC_KEY = 'sandhya.loc', CAL_KEY = 'sandhya.cal', FMT_KEY = 'sandhya.hourfmt';
+  const LOC_KEY = 'sandhya.loc', CAL_KEY = 'sandhya.cal', FMT_KEY = 'sandhya.hourfmt', LANG_KEY = 'sandhya.lang';
   const REMIND_MIN = [30, 15, 0];
   const CAL_DAYS = 60;
 
@@ -10,6 +10,28 @@
 
   let loc = load(LOC_KEY);
 
+  // ---------- language ----------
+  let lang = load(LANG_KEY) || I18N.detect(navigator.languages);
+  const t = (key, vars) => I18N.t(lang, key, vars);
+  const nameOf = (x) => I18N.sandhyaName(lang, x.key);
+  const ruleOf = (x) => I18N.rule(lang, x.key);
+
+  function applyStatic() {
+    document.documentElement.lang = lang;
+    document.body.dataset.lang = lang;
+    document.title = I18N.brand(lang);
+    $('brand').textContent = I18N.brand(lang);
+    for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
+    $('langs').innerHTML = I18N.LANGS.map((l) =>
+      `<button data-v="${l.code}" lang="${l.code}" class="${l.code === lang ? 'on' : ''}">${l.label}</button>`).join('');
+  }
+  $('langs').onclick = (e) => {
+    const v = e.target.dataset && e.target.dataset.v;
+    if (!v || v === lang) return;
+    lang = v; save(LANG_KEY, v);
+    applyStatic(); renderPushStatus(); lastRowsKey = ''; render(); syncPush();
+  };
+
   // ---------- time format: Auto follows the device's region settings ----------
   const fmtPref = () => load(FMT_KEY) || 'auto';
   function hour12() {
@@ -18,13 +40,8 @@
     if (p === '24') return false;
     return new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hour12 !== false;
   }
-  function fmt(d) {
-    const h12 = hour12();
-    return d.toLocaleTimeString([], h12
-      ? { hour: 'numeric', minute: '2-digit', hour12: true }
-      : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  }
-  const fmtDay = (d) => d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+  const fmt = (d) => I18N.time(d, lang, hour12());
+  const fmtDay = (d) => I18N.date(d, lang, { weekday: 'long', month: 'short', day: 'numeric' });
 
   function renderFmt() {
     for (const b of $('fmt').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === fmtPref());
@@ -48,7 +65,7 @@
   function renderLoc(text) {
     const el = $('loc');
     el.innerHTML = ARROW + `<span>${esc(text || (loc.place && loc.placeKey === placeFor(loc) ? loc.place : locLabel(loc)))}</span>`;
-    el.title = locLabel(loc) + ' · tap to update';
+    el.title = locLabel(loc);
   }
 
   // City name for the coordinates used in the calculations (looked up once per location).
@@ -82,8 +99,8 @@
   let lastLocate = 0;
   function locate(quiet) {
     lastLocate = Date.now();
-    if (!navigator.geolocation) { $('locErr').textContent = 'Location is not available in this browser.'; return; }
-    if (!loc) $('loc').textContent = 'Locating…'; else if (quiet !== true) renderLoc('Locating…');
+    if (!navigator.geolocation) { $('locErr').textContent = t('locNone'); return; }
+    if (!loc) $('loc').textContent = t('locating'); else if (quiet !== true) renderLoc(t('locating'));
     navigator.geolocation.getCurrentPosition(
       (p) => {
         loc = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now() };
@@ -92,9 +109,7 @@
         syncPush();
       },
       (err) => {
-        $('locErr').textContent = err.code === 1
-          ? 'Location permission was denied. Allow it in Settings → Privacy & Security → Location Services → Safari Websites.'
-          : 'Could not get your location. Try again.';
+        $('locErr').textContent = t(err.code === 1 ? 'locDenied' : 'locFail');
         if (loc) renderLoc(); else showNeedLoc();
       },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 2 * 60 * 1000 }
@@ -118,29 +133,29 @@
     const st = Sandhya.status(now, loc.lat, loc.lng);
     const hero = st.active || st.next;
     if (!hero) {
-      $('title').textContent = 'No sunrise today';
+      $('title').textContent = t('noSunTitle');
       $('count').textContent = '';
-      $('window').textContent = 'The sun does not rise or set at this latitude today.';
+      $('window').textContent = t('noSunBody');
       return;
     }
     document.body.dataset.phase = hero.key;
 
     if (st.active) {
-      $('eyebrow').textContent = 'Uttama kāla · now';
-      $('count').innerHTML = countdown(hero.end - now) + '<small> left</small>';
-      $('window').innerHTML = `Offer arghya before <b>${fmt(hero.end)}</b>`;
+      $('eyebrow').textContent = t('uttamaNow');
+      $('count').innerHTML = countdown(hero.end - now) + `<small> ${t('left')}</small>`;
+      $('window').innerHTML = t('offerBefore', { t: fmt(hero.end) });
     } else {
       const sameDay = hero.start.toDateString() === now.toDateString();
-      $('eyebrow').textContent = sameDay ? 'Next' : 'Next · tomorrow';
+      $('eyebrow').textContent = t(sameDay ? 'next' : 'nextTomorrow');
       $('count').innerHTML = countdown(hero.start - now);
-      $('window').innerHTML = `Uttama kāla <b>${fmt(hero.start)} – ${fmt(hero.end)}</b>`;
+      $('window').innerHTML = t('uttamaRange', { range: `${fmt(hero.start)} – ${fmt(hero.end)}` });
     }
-    $('title').textContent = hero.name;
+    $('title').textContent = nameOf(hero);
 
     // Kālātīta: uttama kāla missed but prāyaścitta arghya still possible.
     if (st.late && !st.active) {
       $('late').hidden = false;
-      $('late').innerHTML = `<b>${st.late.name}</b> is kālātīta. Offer prāyaścitta arghya before <b>${fmt(st.late.deadline)}</b> (${countdown(st.late.deadline - now).replace(/<[^>]+>/g, '')} left).`;
+      $('late').innerHTML = t('late', { name: nameOf(st.late), t: fmt(st.late.deadline), left: countdown(st.late.deadline - now).replace(/<[^>]+>/g, '') });
     } else $('late').hidden = true;
 
     // Day card: the day of the sandhyā in focus.
@@ -150,18 +165,18 @@
     if (rowsKey !== lastRowsKey) {
       lastRowsKey = rowsKey;
       const isToday = focus.start.toDateString() === now.toDateString();
-      $('dayLabel').textContent = isToday ? `Today · ${fmtDay(focus.start)}` : fmtDay(focus.start);
+      $('dayLabel').textContent = isToday ? `${t('today')} · ${fmtDay(focus.start)}` : fmtDay(focus.start);
       $('rows').innerHTML = plan.items.map((x) => {
         const cls = st.active && +st.active.start === +x.start ? 'now' : x.deadline <= now ? 'done' : '';
         return `<div class="row ${cls}">
-          <div class="nm">${x.name}</div><div class="tm">${fmt(x.start)} – ${fmt(x.end)}</div>
-          <div class="sub">Prāyaścitta arghya by ${fmt(x.deadline)}</div></div>`;
+          <div class="nm">${nameOf(x)}${cls === 'now' ? ` <span class="pill">${t('now')}</span>` : ''}</div><div class="tm">${fmt(x.start)} – ${fmt(x.end)}</div>
+          <div class="sub">${t('prayBy', { t: fmt(x.deadline) })}</div></div>`;
       }).join('');
       $('rise').textContent = fmt(plan.sun.sunrise);
       $('noon').textContent = fmt(plan.sun.solarNoon);
       $('set').textContent = fmt(plan.sun.sunset);
-      $('verse').textContent = hero.verse;
-      $('rule').textContent = hero.rule;
+      $('verse').textContent = I18N.script(lang, hero.verse);
+      $('rule').textContent = ruleOf(hero);
       renderCalStatus();
     }
   }
@@ -192,7 +207,7 @@
       if (!sub || !loc) return;
       await api('subscribe', {
         subscription: sub.toJSON(), lat: loc.lat, lng: loc.lng,
-        tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hour12: hour12(),
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hour12: hour12(), lang,
       });
     } catch (e) { /* offline; will sync next time */ }
   }
@@ -209,9 +224,7 @@
       sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       await syncPush(sub);
     } catch (e) {
-      $('pushStatus').textContent = /server/.test(e.message)
-        ? 'The notification server isn’t reachable. The app must be deployed with its Cloudflare worker (see README).'
-        : 'Could not turn on notifications: ' + e.message;
+      $('pushStatus').textContent = /server/.test(e.message) ? t('serverDown') : `${t('pushError')} (${e.message})`;
       $('push').disabled = false;
       return;
     }
@@ -229,43 +242,42 @@
   }
 
   async function testPush() {
-    $('test').disabled = true; $('test').textContent = 'Sending…';
+    $('test').disabled = true; $('test').textContent = t('sending');
     try {
       const sub = await currentSub();
       const r = await api('test', { endpoint: sub.endpoint });
-      $('test').textContent = r.ok ? 'Sent — check your notifications' : `Failed (${r.status || r.error})`;
-    } catch (e) { $('test').textContent = 'Failed: ' + e.message; }
-    setTimeout(() => { $('test').disabled = false; $('test').textContent = 'Send a test notification'; }, 4000);
+      $('test').textContent = r.ok ? t('sent') : `${t('failed')} (${r.status || r.error})`;
+    } catch (e) { $('test').textContent = `${t('failed')} (${e.message})`; }
+    setTimeout(() => { $('test').disabled = false; $('test').textContent = t('test'); }, 4000);
   }
 
   async function renderPushStatus() {
     const btn = $('push'), el = $('pushStatus');
     $('test').hidden = true;
+    btn.textContent = t('turnOn'); btn.classList.remove('ghost');
     if (!pushSupported()) {
       btn.disabled = true;
-      el.innerHTML = isStandalone()
-        ? 'This device doesn’t support web notifications (iOS 16.4 or later is needed).'
-        : 'On iPhone, add this page to your Home Screen first: tap <b>Share → Add to Home Screen</b>, then open it from there.';
+      el.innerHTML = t(isStandalone() ? 'pushUnsupported' : 'pushInstall');
       return;
     }
     if (Notification.permission === 'denied') {
       btn.disabled = true;
-      el.textContent = 'Notifications are turned off for this app. Turn them on in Settings → Notifications → Sandhyā.';
+      el.textContent = t('pushDenied');
       return;
     }
     const sub = Notification.permission === 'granted' && await currentSub();
     btn.disabled = false;
     if (sub) {
-      btn.textContent = 'Turn off notifications';
+      btn.textContent = t('turnOff');
       btn.onclick = disablePush;
       btn.classList.add('ghost');
       $('test').hidden = false;
-      el.textContent = 'On. You’ll be notified 30, 15 and 0 minutes before each uttama kāla, even when the app is closed.';
+      el.textContent = t('pushOn');
     } else {
-      btn.textContent = 'Turn on notifications';
+      btn.textContent = t('turnOn');
       btn.onclick = enablePush;
       btn.classList.remove('ghost');
-      el.textContent = 'Reminders 30, 15 and 0 minutes before each uttama kāla, even when the app is closed.';
+      el.textContent = t('pushOff');
     }
   }
 
@@ -288,7 +300,7 @@
     const stamp = icsDate(now);
     const lines = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sandhyavandanam//Uttama Kala//EN',
-      'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sandhyāvandanam',
+      'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${I18N.brand(lang)}`,
     ];
     let last = now;
     for (let i = 0; i < CAL_DAYS; i++) {
@@ -303,13 +315,13 @@
           `DTSTAMP:${stamp}`,
           `DTSTART:${icsDate(x.start)}`,
           `DTEND:${icsDate(x.end)}`,
-          `SUMMARY:${icsEsc(x.name)}`,
-          `DESCRIPTION:${icsEsc(`Uttama kāla ${fmt(x.start)} – ${fmt(x.end)}.\nPrāyaścitta arghya by ${fmt(x.deadline)}.\n${x.rule}`)}`,
+          `SUMMARY:${icsEsc(nameOf(x))}`,
+          `DESCRIPTION:${icsEsc(t('icsDesc', { range: `${fmt(x.start)} – ${fmt(x.end)}`, t: fmt(x.deadline), rule: ruleOf(x) }))}`,
           'TRANSP:TRANSPARENT',
         );
         for (const m of REMIND_MIN) {
           lines.push('BEGIN:VALARM', 'ACTION:DISPLAY',
-            `DESCRIPTION:${icsEsc(m ? `${x.name} in ${m} minutes` : `${x.name} — uttama kāla begins`)}`,
+            `DESCRIPTION:${icsEsc(m ? t('icsIn', { name: nameOf(x), m }) : t('icsNow', { name: nameOf(x) }))}`,
             `TRIGGER;RELATED=START:${m ? `-PT${m}M` : 'PT0S'}`, 'END:VALARM');
         }
         lines.push('END:VEVENT');
@@ -338,12 +350,12 @@
 
   function renderCalStatus() {
     const c = load(CAL_KEY), el = $('calStatus');
-    if (!c) { el.textContent = 'An offline backup: 60 days of Calendar events with the same alerts.'; return; }
+    if (!c) { el.textContent = t('calNote'); return; }
     const daysLeft = (c.until - Date.now()) / 864e5;
-    const until = new Date(c.until).toLocaleDateString([], { month: 'short', day: 'numeric' });
-    if (loc && distKm(c, loc) > 50) el.innerHTML = '<b>You have moved since adding Calendar events — add them again for this location.</b>';
-    else if (daysLeft < 7) el.innerHTML = `<b>Calendar events run out ${daysLeft <= 0 ? 'now' : 'on ' + until} — add the next batch.</b>`;
-    else el.textContent = `Calendar events added through ${until}.`;
+    const until = I18N.date(new Date(c.until), lang, { month: 'short', day: 'numeric' });
+    if (loc && distKm(c, loc) > 50) el.innerHTML = `<b>${t('calMoved')}</b>`;
+    else if (daysLeft < 7) el.innerHTML = `<b>${daysLeft <= 0 ? t('calRunsOutNow') : t('calRunsOut', { d: until })}</b>`;
+    else el.textContent = t('calAdded', { d: until });
   }
 
   // ---------- boot ----------
@@ -371,6 +383,7 @@
   });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  applyStatic();
   renderFmt();
   renderPushStatus();
   if (loc) {

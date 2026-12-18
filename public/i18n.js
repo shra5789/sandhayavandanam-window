@@ -1,0 +1,400 @@
+// Languages, translations and IAST → Indic script transliteration.
+// Shared by the app (window) and the notification server (worker).
+//
+// In any string, [[iast text]] is transliterated into the language's script,
+// so Sanskrit terms are spelled the same way everywhere.
+(function (global) {
+  // ---------- transliteration ----------
+  const CONS = ['k', 'kh', 'g', 'gh', 'ṅ', 'c', 'ch', 'j', 'jh', 'ñ', 'ṭ', 'ṭh', 'ḍ', 'ḍh', 'ṇ',
+    't', 'th', 'd', 'dh', 'n', 'p', 'ph', 'b', 'bh', 'm', 'y', 'r', 'l', 'v', 'ś', 'ṣ', 's', 'h'];
+  const VOWELS = ['a', 'ā', 'i', 'ī', 'u', 'ū', 'ṛ', 'ṝ', 'ḷ', 'e', 'ai', 'o', 'au'];
+
+  const SCRIPTS = {
+    deva: {
+      c: [...'कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसह'],
+      v: ['अ', 'आ', 'इ', 'ई', 'उ', 'ऊ', 'ऋ', 'ॠ', 'ऌ', 'ए', 'ऐ', 'ओ', 'औ'],
+      s: ['', 'ा', 'ि', 'ी', 'ु', 'ू', 'ृ', 'ॄ', 'ॢ', 'े', 'ै', 'ो', 'ौ'],
+      virama: '्', anusvara: 'ं', visarga: 'ः',
+    },
+    telu: {
+      c: [...'కఖగఘఙచఛజఝఞటఠడఢణతథదధనపఫబభమయరలవశషసహ'],
+      v: ['అ', 'ఆ', 'ఇ', 'ఈ', 'ఉ', 'ఊ', 'ఋ', 'ౠ', 'ఌ', 'ఏ', 'ఐ', 'ఓ', 'ఔ'],
+      s: ['', 'ా', 'ి', 'ీ', 'ు', 'ూ', 'ృ', 'ౄ', 'ౢ', 'ే', 'ై', 'ో', 'ౌ'],
+      virama: '్', anusvara: 'ం', visarga: 'ః',
+    },
+    knda: {
+      c: [...'ಕಖಗಘಙಚಛಜಝಞಟಠಡಢಣತಥದಧನಪಫಬಭಮಯರಲವಶಷಸಹ'],
+      v: ['ಅ', 'ಆ', 'ಇ', 'ಈ', 'ಉ', 'ಊ', 'ಋ', 'ೠ', 'ಌ', 'ಏ', 'ಐ', 'ಓ', 'ಔ'],
+      s: ['', 'ಾ', 'ಿ', 'ೀ', 'ು', 'ೂ', 'ೃ', 'ೄ', 'ೢ', 'ೇ', 'ೈ', 'ೋ', 'ೌ'],
+      virama: '್', anusvara: 'ಂ', visarga: 'ಃ',
+    },
+    // Tamil with Grantha letters and superscript numbers for the voiced and
+    // aspirated stops (க க² க³ க⁴), as in Śrī Vaiṣṇava stotra books.
+    taml: {
+      c: [...'ககககஙசசஜஜஞடடடடணததததநபபபபமயரலவஶஷஸஹ'],
+      sup: ['', '²', '³', '⁴', '', '', '²', '', '²', '', '', '²', '³', '⁴', '',
+        '', '²', '³', '⁴', '', '', '²', '³', '⁴', '', '', '', '', '', '', '', '', ''],
+      v: ['அ', 'ஆ', 'இ', 'ஈ', 'உ', 'ஊ', 'ரு', 'ரூ', 'லு', 'ஏ', 'ஐ', 'ஓ', 'ஔ'],
+      s: ['', 'ா', 'ி', 'ீ', 'ு', 'ூ', '்ரு', '்ரூ', '்லு', 'ே', 'ை', 'ோ', 'ௌ'],
+      virama: '்', anusvara: 'ம்', visarga: '꞉',
+    },
+  };
+
+  function tokenize(text) {
+    const s = text.normalize('NFC').toLowerCase();
+    const out = [];
+    for (let i = 0; i < s.length;) {
+      const two = s.slice(i, i + 2);
+      let k;
+      if ((k = CONS.indexOf(two)) >= 0 && two.length === 2) { out.push({ c: k }); i += 2; continue; }
+      if ((k = VOWELS.indexOf(two)) >= 0 && two.length === 2) { out.push({ v: k }); i += 2; continue; }
+      if (two === '||') { out.push({ p: '॥' }); i += 2; continue; }
+      const ch = s[i];
+      if ((k = CONS.indexOf(ch)) >= 0) out.push({ c: k });
+      else if ((k = VOWELS.indexOf(ch)) >= 0) out.push({ v: k });
+      else if (ch === 'ṃ') out.push({ m: 1 });
+      else if (ch === 'ḥ') out.push({ h: 1 });
+      else if (ch === '|') out.push({ p: '।' });
+      else out.push({ p: ch });
+      i++;
+    }
+    return out;
+  }
+
+  // opts.nasal: a nasal before another consonant is written as anusvara (సంధ్యా, not సన్ధ్యా).
+  // opts.finalM: word-final m is written as anusvara (వందనం).
+  const NASALS = new Set([4, 9, 14, 19, 24]);
+  function translit(text, script, opts = {}) {
+    const S = SCRIPTS[script];
+    if (!S) return text;
+    const t = tokenize(text);
+    let out = '';
+    for (let i = 0; i < t.length; i++) {
+      const x = t[i];
+      if (x.c !== undefined) {
+        const base = S.c[x.c], sup = (S.sup && S.sup[x.c]) || '';
+        const nx = t[i + 1];
+        if (nx && nx.v !== undefined) {
+          const sign = S.s[nx.v];
+          out += sign.startsWith(S.virama) ? base + S.virama + sup + sign.slice(S.virama.length) : base + sign + sup;
+          i++;
+        } else if (opts.nasal && NASALS.has(x.c) && nx && nx.c !== undefined) out += S.anusvara;
+        else if (opts.finalM && x.c === 24 && (!nx || nx.p !== undefined)) out += S.anusvara;
+        else out += base + S.virama + sup;
+      } else if (x.v !== undefined) out += S.v[x.v];
+      else if (x.m) out += S.anusvara;
+      else if (x.h) out += S.visarga;
+      else out += x.p;
+    }
+    return out;
+  }
+
+  // ---------- languages ----------
+  const LANGS = [
+    { code: 'en', label: 'English', script: null, locale: null },
+    { code: 'sa', label: 'संस्कृतम्', script: 'deva', locale: 'hi-IN-u-nu-latn' },
+    { code: 'ta', label: 'தமிழ்', script: 'taml', locale: 'ta-IN-u-nu-latn' },
+    { code: 'te', label: 'తెలుగు', script: 'telu', locale: 'te-IN-u-nu-latn', opts: { nasal: true, finalM: true } },
+    { code: 'kn', label: 'ಕನ್ನಡ', script: 'knda', locale: 'kn-IN-u-nu-latn', opts: { nasal: true, finalM: true } },
+    { code: 'hi', label: 'हिन्दी', script: 'deva', locale: 'hi-IN-u-nu-latn', opts: { nasal: true } },
+  ];
+  const byCode = Object.fromEntries(LANGS.map((l) => [l.code, l]));
+  const lang = (code) => byCode[code] || byCode.en;
+
+  const NAMES = { pratah: 'Prātaḥ Sandhyā', madhya: 'Mādhyāhnika', sayam: 'Sāyaṃ Sandhyā' };
+  const BRAND = 'Sandhyāvandanam';
+
+  const RULES = {
+    en: {
+      pratah: 'Offer arghya while the stars are still visible, before the sun’s disc rises. Sit for gāyatrī japa until sunrise.',
+      madhya: 'Complete before the sun begins its westward descent at solar noon, ahead of tiruvārādhanam and the midday meal.',
+      sayam: 'Offer arghya while the sun is still clearly above the horizon. Continue gāyatrī japa through twilight until the stars appear.',
+    },
+    sa: {
+      pratah: 'तारकासु दृश्यमानासु सूर्यबिम्बोदयात् पूर्वम् अर्घ्यं प्रदद्यात्। सूर्योदयपर्यन्तम् आसीनः गायत्रीजपं कुर्यात्।',
+      madhya: 'मध्याह्ने सूर्यस्य पश्चिमाभिमुखगमनात् पूर्वं, भगवदाराधनात् माध्याह्निकभोजनाच्च प्राक् समापयेत्।',
+      sayam: 'सूर्ये क्षितिजात् उपरि स्पष्टं दृश्यमाने अर्घ्यं प्रदद्यात्। नक्षत्रदर्शनपर्यन्तं गायत्रीजपं कुर्यात्।',
+    },
+    ta: {
+      pratah: 'நட்சத்திரங்கள் தெரியும்போதே, சூரிய பிம்பம் உதிக்கும் முன் [[arghyam]] அளிக்கவும். சூரிய உதயம் வரை அமர்ந்து [[gāyatrī japam]] செய்யவும்.',
+      madhya: 'நண்பகலில் சூரியன் மேற்கு நோக்கிச் சாயத் தொடங்கும் முன், திருவாராதனத்துக்கும் மதிய உணவுக்கும் முன்பாக முடிக்கவும்.',
+      sayam: 'சூரியன் அடிவானத்துக்கு மேல் தெளிவாகத் தெரியும்போதே [[arghyam]] அளிக்கவும். நட்சத்திரங்கள் தோன்றும் வரை [[gāyatrī japam]] தொடரவும்.',
+    },
+    te: {
+      pratah: 'నక్షత్రాలు కనిపిస్తుండగానే, సూర్యబింబం ఉదయించే ముందు అర్ఘ్యం ఇవ్వండి. సూర్యోదయం వరకు కూర్చుని గాయత్రీ జపం చేయండి.',
+      madhya: 'మధ్యాహ్నం సూర్యుడు పడమటి వైపు వాలడం మొదలయ్యే ముందు, తిరువారాధనం మరియు మధ్యాహ్న భోజనానికి ముందే పూర్తి చేయండి.',
+      sayam: 'సూర్యుడు క్షితిజం పైన స్పష్టంగా కనిపిస్తుండగానే అర్ఘ్యం ఇవ్వండి. నక్షత్రాలు కనిపించే వరకు గాయత్రీ జపం కొనసాగించండి.',
+    },
+    kn: {
+      pratah: 'ನಕ್ಷತ್ರಗಳು ಕಾಣುತ್ತಿರುವಾಗಲೇ, ಸೂರ್ಯಬಿಂಬ ಉದಯಿಸುವ ಮೊದಲು ಅರ್ಘ್ಯ ನೀಡಿ. ಸೂರ್ಯೋದಯದವರೆಗೆ ಕುಳಿತು ಗಾಯತ್ರೀ ಜಪ ಮಾಡಿ.',
+      madhya: 'ಮಧ್ಯಾಹ್ನ ಸೂರ್ಯನು ಪಶ್ಚಿಮದ ಕಡೆಗೆ ಇಳಿಯಲು ಆರಂಭಿಸುವ ಮೊದಲು, ತಿರುವಾರಾಧನೆ ಮತ್ತು ಮಧ್ಯಾಹ್ನದ ಊಟಕ್ಕೆ ಮುಂಚೆ ಮುಗಿಸಿ.',
+      sayam: 'ಸೂರ್ಯನು ದಿಗಂತದ ಮೇಲೆ ಸ್ಪಷ್ಟವಾಗಿ ಕಾಣುತ್ತಿರುವಾಗಲೇ ಅರ್ಘ್ಯ ನೀಡಿ. ನಕ್ಷತ್ರಗಳು ಕಾಣಿಸುವವರೆಗೆ ಗಾಯತ್ರೀ ಜಪ ಮುಂದುವರಿಸಿ.',
+    },
+    hi: {
+      pratah: 'तारे दिखते रहते हुए, सूर्यबिंब के उदय से पहले अर्घ्य दें। सूर्योदय तक बैठकर गायत्री जप करें।',
+      madhya: 'मध्याह्न में सूर्य के पश्चिम की ओर ढलने से पहले, भगवद् आराधना (तिरुवाराधनम्) और दोपहर के भोजन से पूर्व पूरा करें।',
+      sayam: 'सूर्य जब तक क्षितिज के ऊपर स्पष्ट दिखे, तभी अर्घ्य दें। तारे दिखने तक गायत्री जप करते रहें।',
+    },
+  };
+
+  const STR = {
+    en: {
+      now: 'now', next: 'Next', nextTomorrow: 'Next · tomorrow', uttamaNow: 'Uttama kāla · now', left: 'left',
+      offerBefore: 'Offer arghya before <b>{t}</b>', uttamaRange: 'Uttama kāla <b>{range}</b>',
+      late: '<b>{name}</b> is kālātīta. Offer prāyaścitta arghya before <b>{t}</b> ({left} left).',
+      today: 'Today', prayBy: 'Prāyaścitta arghya by {t}',
+      sunrise: 'Sūryodaya', noon: 'Madhyāhna', sunset: 'Sūryāsta',
+      notifications: 'Notifications', turnOn: 'Turn on notifications', turnOff: 'Turn off notifications',
+      test: 'Send a test notification', sending: 'Sending…', sent: 'Sent — check your notifications', failed: 'Failed',
+      pushOn: 'On. You’ll be notified 30, 15 and 0 minutes before each uttama kāla, even when the app is closed.',
+      pushOff: 'Reminders 30, 15 and 0 minutes before each uttama kāla, even when the app is closed.',
+      pushInstall: 'On iPhone, add this page to your Home Screen first: tap <b>Share → Add to Home Screen</b>, then open it from there.',
+      pushUnsupported: 'This device doesn’t support web notifications (iOS 16.4 or later is needed).',
+      pushDenied: 'Notifications are turned off for this app. Turn them on in Settings → Notifications → Sandhyā.',
+      serverDown: 'The notification server isn’t reachable. Try again in a moment.',
+      pushError: 'Could not turn on notifications.',
+      timeFormat: 'Time format', auto: 'Auto', h12: '12-hour', h24: '24-hour',
+      autoNote: 'Auto follows your iPhone’s region settings.', language: 'Language',
+      calendar: 'Calendar', calAdd: 'Add reminders to Calendar',
+      calNote: 'An offline backup: 60 days of Calendar events with the same alerts.',
+      calMoved: 'You have moved since adding Calendar events — add them again for this location.',
+      calRunsOut: 'Calendar events run out on {d} — add the next batch.',
+      calRunsOutNow: 'Calendar events have run out — add the next batch.',
+      calAdded: 'Calendar events added through {d}.',
+      footer: '1 ghaṭikā = 24 minutes · uttama kāla per Śrī Vaiṣṇava āhnika<br>Times are local solar times computed for your position.',
+      whereTitle: 'Where are you?',
+      whereBody: 'Sunrise, solar noon and sunset are worked out from your location, so the windows are right wherever you are.',
+      useLoc: 'Use my location', locating: 'Locating…',
+      locDenied: 'Location permission was denied. Allow it in Settings → Privacy & Security → Location Services → Safari Websites.',
+      locFail: 'Could not get your location. Try again.', locNone: 'Location is not available in this browser.',
+      noSunTitle: 'No sunrise today', noSunBody: 'The sun does not rise or set at this latitude today.',
+      nInMin: 'Uttama kāla begins in {m} minutes · {range}', nNow: 'Uttama kāla begins now · arghya before {t}',
+      nTestBody: 'Notifications are working. You will be reminded 30, 15 and 0 minutes before each uttama kāla.',
+      icsDesc: 'Uttama kāla {range}.\nPrāyaścitta arghya by {t}.\n{rule}',
+      icsIn: '{name} in {m} minutes', icsNow: '{name} — uttama kāla begins',
+    },
+    sa: {
+      now: 'इदानीम्', next: 'अनन्तरम्', nextTomorrow: 'अनन्तरम् · श्वः', uttamaNow: 'उत्तमकालः · इदानीम्', left: 'अवशिष्टम्',
+      offerBefore: '<b>{t}</b> पूर्वम् अर्घ्यं प्रदद्यात्', uttamaRange: 'उत्तमकालः <b>{range}</b>',
+      late: '<b>{name}</b> — कालातीतम्। <b>{t}</b> पूर्वं प्रायश्चित्तार्घ्यं प्रदद्यात् ({left} अवशिष्टम्)।',
+      today: 'अद्य', prayBy: 'प्रायश्चित्तार्घ्यम् — {t} पर्यन्तम्',
+      sunrise: 'सूर्योदयः', noon: 'मध्याह्नः', sunset: 'सूर्यास्तः',
+      notifications: 'सूचनाः', turnOn: 'सूचनाः आरभताम्', turnOff: 'सूचनाः विरमन्ताम्',
+      test: 'परीक्षासूचनां प्रेषय', sending: 'प्रेष्यते…', sent: 'प्रेषिता — सूचनाः पश्य', failed: 'विफलम्',
+      pushOn: 'सक्रियम्। प्रत्येकस्मात् उत्तमकालात् 30, 15, 0 निमेषेभ्यः पूर्वं सूचना आगमिष्यति, अनुप्रयोगे पिहिते ऽपि।',
+      pushOff: 'प्रत्येकस्मात् उत्तमकालात् 30, 15, 0 निमेषेभ्यः पूर्वं स्मारणम्, अनुप्रयोगे पिहिते ऽपि।',
+      pushInstall: 'iPhone-मध्ये प्रथमम् इदं पृष्ठं Home Screen-इत्यत्र योजय: <b>Share → Add to Home Screen</b>, ततः तत्रतः उद्घाटय।',
+      pushUnsupported: 'अस्मिन् उपकरणे जालसूचनाः न समर्थिताः (iOS 16.4 वा नूतनतरम् आवश्यकम्)।',
+      pushDenied: 'अस्य अनुप्रयोगस्य सूचनाः निरुद्धाः। Settings → Notifications → Sandhyā इत्यत्र आरभस्व।',
+      serverDown: 'सूचनासेवकः न लभ्यते। क्षणानन्तरं पुनः प्रयतस्व।', pushError: 'सूचनाः आरब्धुं न शक्यन्ते।',
+      timeFormat: 'समयप्रारूपम्', auto: 'स्वतः', h12: '12-होरा', h24: '24-होरा',
+      autoNote: '“स्वतः” भवतः iPhone-प्रदेशविन्यासम् अनुसरति।', language: 'भाषा',
+      calendar: 'दिनदर्शिका', calAdd: 'दिनदर्शिकायां स्मारणानि योजय',
+      calNote: 'अन्तर्जालं विना अपि: 60 दिनानां दिनदर्शिकाघटनाः, ताभिः एव सूचनाभिः सह।',
+      calMoved: 'स्मारणयोजनानन्तरं भवान् स्थानान्तरं गतः — अस्य स्थानस्य कृते पुनः योजय।',
+      calRunsOut: '{d} दिने स्मारणानि समाप्स्यन्ति — अग्रिमाणि योजय।',
+      calRunsOutNow: 'स्मारणानि समाप्तानि — अग्रिमाणि योजय।', calAdded: '{d} पर्यन्तं स्मारणानि योजितानि।',
+      footer: '1 घटिका = 24 निमेषाः · उत्तमकालः श्रीवैष्णवाह्निकानुसारम्<br>समयाः भवतः स्थानस्य स्थानीयसौरसमयाः।',
+      whereTitle: 'भवान् कुत्र?',
+      whereBody: 'सूर्योदयः, मध्याह्नः, सूर्यास्तः च भवतः स्थानात् गण्यन्ते, अतः यत्र कुत्रापि कालाः सम्यक् भवन्ति।',
+      useLoc: 'मम स्थानम् उपयुङ्क्ष्व', locating: 'स्थानम् अन्विष्यते…',
+      locDenied: 'स्थानानुमतिः निषिद्धा। Settings → Privacy & Security → Location Services → Safari Websites इत्यत्र अनुमन्यस्व।',
+      locFail: 'स्थानं न लब्धम्। पुनः प्रयतस्व।', locNone: 'अस्मिन् ब्राउज़र्-मध्ये स्थानं न लभ्यते।',
+      noSunTitle: 'अद्य सूर्योदयः नास्ति', noSunBody: 'अस्मिन् अक्षांशे अद्य सूर्यः न उदेति न अस्तमेति।',
+      nInMin: 'उत्तमकालः {m} निमेषेषु आरभते · {range}', nNow: 'उत्तमकालः इदानीम् आरभते · {t} पूर्वम् अर्घ्यम्',
+      nTestBody: 'सूचनाः सम्यक् कार्यं कुर्वन्ति। प्रत्येकस्मात् उत्तमकालात् 30, 15, 0 निमेषेभ्यः पूर्वं स्मारणं भविष्यति।',
+      icsDesc: 'उत्तमकालः {range}।\nप्रायश्चित्तार्घ्यम् — {t} पर्यन्तम्।\n{rule}',
+      icsIn: '{name} — {m} निमेषेषु', icsNow: '{name} — उत्तमकालः आरभते',
+    },
+    ta: {
+      now: 'இப்போது', next: 'அடுத்தது', nextTomorrow: 'அடுத்தது · நாளை', uttamaNow: '[[uttama kālam]] · இப்போது', left: 'மீதம்',
+      offerBefore: '<b>{t}</b> முன்பாக [[arghyam]] அளிக்கவும்', uttamaRange: '[[uttama kālam]] <b>{range}</b>',
+      late: '<b>{name}</b> [[kālātītam]] ஆகிவிட்டது. <b>{t}</b> முன்பாக [[prāyaścitta arghyam]] அளிக்கவும் ({left} மீதம்).',
+      today: 'இன்று', prayBy: '[[prāyaścitta arghyam]]: {t} வரை',
+      sunrise: 'சூரிய உதயம்', noon: 'நண்பகல்', sunset: 'சூரிய அஸ்தமனம்',
+      notifications: 'அறிவிப்புகள்', turnOn: 'அறிவிப்புகளை இயக்கு', turnOff: 'அறிவிப்புகளை நிறுத்து',
+      test: 'சோதனை அறிவிப்பு அனுப்பு', sending: 'அனுப்புகிறது…', sent: 'அனுப்பப்பட்டது — அறிவிப்புகளைப் பாருங்கள்', failed: 'தோல்வி',
+      pushOn: 'இயக்கத்தில் உள்ளது. ஒவ்வொரு [[uttama kālam]] தொடங்குவதற்கு 30, 15, 0 நிமிடங்கள் முன்பு அறிவிப்பு வரும் — செயலி மூடியிருந்தாலும்.',
+      pushOff: 'ஒவ்வொரு [[uttama kālam]] தொடங்குவதற்கு 30, 15, 0 நிமிடங்கள் முன்பு நினைவூட்டல் — செயலி மூடியிருந்தாலும்.',
+      pushInstall: 'iPhone-இல் முதலில் இந்தப் பக்கத்தை முகப்புத் திரையில் சேர்க்கவும்: <b>Share → Add to Home Screen</b>, பிறகு அங்கிருந்து திறக்கவும்.',
+      pushUnsupported: 'இந்தச் சாதனம் இணைய அறிவிப்புகளை ஆதரிக்கவில்லை (iOS 16.4 அல்லது புதியது தேவை).',
+      pushDenied: 'இந்தச் செயலிக்கான அறிவிப்புகள் அணைக்கப்பட்டுள்ளன. Settings → Notifications → Sandhyā-வில் இயக்கவும்.',
+      serverDown: 'அறிவிப்புச் சேவையகத்தை அணுக முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலவும்.',
+      pushError: 'அறிவிப்புகளை இயக்க முடியவில்லை.',
+      timeFormat: 'நேர வடிவம்', auto: 'தானியங்கி', h12: '12-மணி', h24: '24-மணி',
+      autoNote: '“தானியங்கி” உங்கள் iPhone-இன் பிராந்திய அமைப்பைப் பின்பற்றும்.', language: 'மொழி',
+      calendar: 'நாட்காட்டி', calAdd: 'நாட்காட்டியில் நினைவூட்டல்களைச் சேர்',
+      calNote: 'இணையம் இல்லாமலும்: அதே எச்சரிக்கைகளுடன் 60 நாட்களுக்கான நாட்காட்டி நிகழ்வுகள்.',
+      calMoved: 'நிகழ்வுகளைச் சேர்த்த பிறகு இடம் மாறியுள்ளீர்கள் — இந்த இடத்துக்கு மீண்டும் சேர்க்கவும்.',
+      calRunsOut: 'நாட்காட்டி நிகழ்வுகள் {d} அன்று முடியும் — அடுத்த தொகுப்பைச் சேர்க்கவும்.',
+      calRunsOutNow: 'நாட்காட்டி நிகழ்வுகள் முடிந்துவிட்டன — அடுத்த தொகுப்பைச் சேர்க்கவும்.',
+      calAdded: '{d} வரை நாட்காட்டி நிகழ்வுகள் சேர்க்கப்பட்டுள்ளன.',
+      footer: '1 [[ghaṭikā]] = 24 நிமிடங்கள் · [[uttama kālam]] [[śrīvaiṣṇava āhnika]] முறைப்படி<br>நேரங்கள் உங்கள் இடத்துக்கான உள்ளூர் சூரிய நேரங்கள்.',
+      whereTitle: 'நீங்கள் எங்கே இருக்கிறீர்கள்?',
+      whereBody: 'சூரிய உதயம், நண்பகல், சூரிய அஸ்தமனம் ஆகியவை உங்கள் இருப்பிடத்தைக் கொண்டு கணக்கிடப்படுகின்றன; எனவே எங்கிருந்தாலும் நேரங்கள் சரியாக இருக்கும்.',
+      useLoc: 'என் இருப்பிடத்தைப் பயன்படுத்து', locating: 'இருப்பிடம் தேடப்படுகிறது…',
+      locDenied: 'இருப்பிட அனுமதி மறுக்கப்பட்டது. Settings → Privacy & Security → Location Services → Safari Websites-இல் அனுமதிக்கவும்.',
+      locFail: 'இருப்பிடத்தைப் பெற முடியவில்லை. மீண்டும் முயலவும்.', locNone: 'இந்த உலாவியில் இருப்பிடம் கிடைக்கவில்லை.',
+      noSunTitle: 'இன்று சூரிய உதயம் இல்லை', noSunBody: 'இந்த அட்சரேகையில் இன்று சூரியன் உதிப்பதும் இல்லை, மறைவதும் இல்லை.',
+      nInMin: '[[uttama kālam]] {m} நிமிடங்களில் தொடங்கும் · {range}',
+      nNow: '[[uttama kālam]] இப்போது தொடங்குகிறது · {t} முன்பாக [[arghyam]]',
+      nTestBody: 'அறிவிப்புகள் வேலை செய்கின்றன. ஒவ்வொரு [[uttama kālam]] தொடங்குவதற்கு 30, 15, 0 நிமிடங்கள் முன்பு நினைவூட்டப்படும்.',
+      icsDesc: '[[uttama kālam]] {range}.\n[[prāyaścitta arghyam]]: {t} வரை.\n{rule}',
+      icsIn: '{name} — {m} நிமிடங்களில்', icsNow: '{name} — [[uttama kālam]] தொடங்குகிறது',
+    },
+    te: {
+      now: 'ఇప్పుడు', next: 'తదుపరి', nextTomorrow: 'తదుపరి · రేపు', uttamaNow: 'ఉత్తమ కాలం · ఇప్పుడు', left: 'మిగిలి ఉంది',
+      offerBefore: '<b>{t}</b> లోపు అర్ఘ్యం ఇవ్వండి', uttamaRange: 'ఉత్తమ కాలం <b>{range}</b>',
+      late: '<b>{name}</b> కాలాతీతమైంది. <b>{t}</b> లోపు ప్రాయశ్చిత్త అర్ఘ్యం ఇవ్వండి ({left} మిగిలి ఉంది).',
+      today: 'ఈ రోజు', prayBy: 'ప్రాయశ్చిత్త అర్ఘ్యం {t} లోపు',
+      sunrise: 'సూర్యోదయం', noon: 'మధ్యాహ్నం', sunset: 'సూర్యాస్తమయం',
+      notifications: 'నోటిఫికేషన్లు', turnOn: 'నోటిఫికేషన్లు ఆన్ చేయండి', turnOff: 'నోటిఫికేషన్లు ఆఫ్ చేయండి',
+      test: 'పరీక్ష నోటిఫికేషన్ పంపండి', sending: 'పంపుతోంది…', sent: 'పంపబడింది — నోటిఫికేషన్లు చూడండి', failed: 'విఫలమైంది',
+      pushOn: 'ఆన్‌లో ఉంది. ప్రతి ఉత్తమ కాలానికి 30, 15, 0 నిమిషాల ముందు నోటిఫికేషన్ వస్తుంది — యాప్ మూసి ఉన్నా కూడా.',
+      pushOff: 'ప్రతి ఉత్తమ కాలానికి 30, 15, 0 నిమిషాల ముందు గుర్తు చేస్తుంది — యాప్ మూసి ఉన్నా కూడా.',
+      pushInstall: 'iPhone లో ముందుగా ఈ పేజీని హోమ్ స్క్రీన్‌కు జోడించండి: <b>Share → Add to Home Screen</b>, తర్వాత అక్కడి నుండి తెరవండి.',
+      pushUnsupported: 'ఈ పరికరం వెబ్ నోటిఫికేషన్లకు మద్దతు ఇవ్వదు (iOS 16.4 లేదా కొత్తది అవసరం).',
+      pushDenied: 'ఈ యాప్‌కు నోటిఫికేషన్లు ఆఫ్‌లో ఉన్నాయి. Settings → Notifications → Sandhyā లో ఆన్ చేయండి.',
+      serverDown: 'నోటిఫికేషన్ సర్వర్ అందుబాటులో లేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
+      pushError: 'నోటిఫికేషన్లు ఆన్ చేయలేకపోయాం.',
+      timeFormat: 'సమయ ఫార్మాట్', auto: 'ఆటో', h12: '12-గంటలు', h24: '24-గంటలు',
+      autoNote: '“ఆటో” మీ iPhone ప్రాంత సెట్టింగ్‌లను అనుసరిస్తుంది.', language: 'భాష',
+      calendar: 'క్యాలెండర్', calAdd: 'క్యాలెండర్‌లో రిమైండర్లు జోడించండి',
+      calNote: 'ఆఫ్‌లైన్ ప్రత్యామ్నాయం: అవే అలర్ట్‌లతో 60 రోజుల క్యాలెండర్ ఈవెంట్లు.',
+      calMoved: 'ఈవెంట్లు జోడించిన తర్వాత మీ స్థానం మారింది — ఈ స్థానానికి మళ్లీ జోడించండి.',
+      calRunsOut: 'క్యాలెండర్ ఈవెంట్లు {d} న ముగుస్తాయి — తదుపరి బ్యాచ్ జోడించండి.',
+      calRunsOutNow: 'క్యాలెండర్ ఈవెంట్లు ముగిశాయి — తదుపరి బ్యాచ్ జోడించండి.',
+      calAdded: '{d} వరకు క్యాలెండర్ ఈవెంట్లు జోడించబడ్డాయి.',
+      footer: '1 ఘటిక = 24 నిమిషాలు · శ్రీవైష్ణవ ఆహ్నికం ప్రకారం ఉత్తమ కాలం<br>సమయాలు మీ స్థానానికి స్థానిక సౌర సమయాలు.',
+      whereTitle: 'మీరు ఎక్కడ ఉన్నారు?',
+      whereBody: 'సూర్యోదయం, మధ్యాహ్నం, సూర్యాస్తమయం మీ స్థానం ఆధారంగా లెక్కిస్తాం, కాబట్టి మీరు ఎక్కడ ఉన్నా సమయాలు సరిగ్గా ఉంటాయి.',
+      useLoc: 'నా స్థానాన్ని ఉపయోగించండి', locating: 'స్థానం కనుగొంటోంది…',
+      locDenied: 'స్థాన అనుమతి నిరాకరించబడింది. Settings → Privacy & Security → Location Services → Safari Websites లో అనుమతించండి.',
+      locFail: 'మీ స్థానం దొరకలేదు. మళ్లీ ప్రయత్నించండి.', locNone: 'ఈ బ్రౌజర్‌లో స్థానం అందుబాటులో లేదు.',
+      noSunTitle: 'ఈ రోజు సూర్యోదయం లేదు', noSunBody: 'ఈ అక్షాంశంలో ఈ రోజు సూర్యుడు ఉదయించడు, అస్తమించడు.',
+      nInMin: 'ఉత్తమ కాలం {m} నిమిషాల్లో మొదలవుతుంది · {range}', nNow: 'ఉత్తమ కాలం ఇప్పుడు మొదలైంది · {t} లోపు అర్ఘ్యం',
+      nTestBody: 'నోటిఫికేషన్లు పనిచేస్తున్నాయి. ప్రతి ఉత్తమ కాలానికి 30, 15, 0 నిమిషాల ముందు గుర్తు చేస్తాం.',
+      icsDesc: 'ఉత్తమ కాలం {range}.\nప్రాయశ్చిత్త అర్ఘ్యం {t} లోపు.\n{rule}',
+      icsIn: '{name} — {m} నిమిషాల్లో', icsNow: '{name} — ఉత్తమ కాలం మొదలు',
+    },
+    kn: {
+      now: 'ಈಗ', next: 'ಮುಂದಿನದು', nextTomorrow: 'ಮುಂದಿನದು · ನಾಳೆ', uttamaNow: 'ಉತ್ತಮ ಕಾಲ · ಈಗ', left: 'ಬಾಕಿ',
+      offerBefore: '<b>{t}</b> ಒಳಗೆ ಅರ್ಘ್ಯ ನೀಡಿ', uttamaRange: 'ಉತ್ತಮ ಕಾಲ <b>{range}</b>',
+      late: '<b>{name}</b> ಕಾಲಾತೀತವಾಗಿದೆ. <b>{t}</b> ಒಳಗೆ ಪ್ರಾಯಶ್ಚಿತ್ತ ಅರ್ಘ್ಯ ನೀಡಿ ({left} ಬಾಕಿ).',
+      today: 'ಇಂದು', prayBy: 'ಪ್ರಾಯಶ್ಚಿತ್ತ ಅರ್ಘ್ಯ {t} ಒಳಗೆ',
+      sunrise: 'ಸೂರ್ಯೋದಯ', noon: 'ಮಧ್ಯಾಹ್ನ', sunset: 'ಸೂರ್ಯಾಸ್ತ',
+      notifications: 'ಅಧಿಸೂಚನೆಗಳು', turnOn: 'ಅಧಿಸೂಚನೆಗಳನ್ನು ಆನ್ ಮಾಡಿ', turnOff: 'ಅಧಿಸೂಚನೆಗಳನ್ನು ಆಫ್ ಮಾಡಿ',
+      test: 'ಪರೀಕ್ಷಾ ಅಧಿಸೂಚನೆ ಕಳುಹಿಸಿ', sending: 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…', sent: 'ಕಳುಹಿಸಲಾಗಿದೆ — ಅಧಿಸೂಚನೆಗಳನ್ನು ನೋಡಿ', failed: 'ವಿಫಲವಾಗಿದೆ',
+      pushOn: 'ಆನ್ ಆಗಿದೆ. ಪ್ರತಿ ಉತ್ತಮ ಕಾಲಕ್ಕೆ 30, 15, 0 ನಿಮಿಷ ಮೊದಲು ಅಧಿಸೂಚನೆ ಬರುತ್ತದೆ — ಆ್ಯಪ್ ಮುಚ್ಚಿದ್ದರೂ.',
+      pushOff: 'ಪ್ರತಿ ಉತ್ತಮ ಕಾಲಕ್ಕೆ 30, 15, 0 ನಿಮಿಷ ಮೊದಲು ಜ್ಞಾಪನೆ — ಆ್ಯಪ್ ಮುಚ್ಚಿದ್ದರೂ.',
+      pushInstall: 'iPhone ನಲ್ಲಿ ಮೊದಲು ಈ ಪುಟವನ್ನು ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ಗೆ ಸೇರಿಸಿ: <b>Share → Add to Home Screen</b>, ನಂತರ ಅಲ್ಲಿಂದ ತೆರೆಯಿರಿ.',
+      pushUnsupported: 'ಈ ಸಾಧನ ವೆಬ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ (iOS 16.4 ಅಥವಾ ಹೊಸದು ಬೇಕು).',
+      pushDenied: 'ಈ ಆ್ಯಪ್‌ನ ಅಧಿಸೂಚನೆಗಳು ಆಫ್ ಆಗಿವೆ. Settings → Notifications → Sandhyā ನಲ್ಲಿ ಆನ್ ಮಾಡಿ.',
+      serverDown: 'ಅಧಿಸೂಚನೆ ಸರ್ವರ್ ಸಿಗುತ್ತಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+      pushError: 'ಅಧಿಸೂಚನೆಗಳನ್ನು ಆನ್ ಮಾಡಲಾಗಲಿಲ್ಲ.',
+      timeFormat: 'ಸಮಯ ಸ್ವರೂಪ', auto: 'ಸ್ವಯಂ', h12: '12-ಗಂಟೆ', h24: '24-ಗಂಟೆ',
+      autoNote: '“ಸ್ವಯಂ” ನಿಮ್ಮ iPhone ಪ್ರದೇಶ ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ಅನುಸರಿಸುತ್ತದೆ.', language: 'ಭಾಷೆ',
+      calendar: 'ಕ್ಯಾಲೆಂಡರ್', calAdd: 'ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಜ್ಞಾಪನೆಗಳನ್ನು ಸೇರಿಸಿ',
+      calNote: 'ಆಫ್‌ಲೈನ್ ಪರ್ಯಾಯ: ಅದೇ ಎಚ್ಚರಿಕೆಗಳೊಂದಿಗೆ 60 ದಿನಗಳ ಕ್ಯಾಲೆಂಡರ್ ಘಟನೆಗಳು.',
+      calMoved: 'ಘಟನೆಗಳನ್ನು ಸೇರಿಸಿದ ನಂತರ ನಿಮ್ಮ ಸ್ಥಳ ಬದಲಾಗಿದೆ — ಈ ಸ್ಥಳಕ್ಕೆ ಮತ್ತೆ ಸೇರಿಸಿ.',
+      calRunsOut: 'ಕ್ಯಾಲೆಂಡರ್ ಘಟನೆಗಳು {d} ರಂದು ಮುಗಿಯುತ್ತವೆ — ಮುಂದಿನ ಗುಚ್ಛ ಸೇರಿಸಿ.',
+      calRunsOutNow: 'ಕ್ಯಾಲೆಂಡರ್ ಘಟನೆಗಳು ಮುಗಿದಿವೆ — ಮುಂದಿನ ಗುಚ್ಛ ಸೇರಿಸಿ.',
+      calAdded: '{d} ವರೆಗೆ ಕ್ಯಾಲೆಂಡರ್ ಘಟನೆಗಳನ್ನು ಸೇರಿಸಲಾಗಿದೆ.',
+      footer: '1 ಘಟಿಕಾ = 24 ನಿಮಿಷ · ಶ್ರೀವೈಷ್ಣವ ಆಹ್ನಿಕದ ಪ್ರಕಾರ ಉತ್ತಮ ಕಾಲ<br>ಸಮಯಗಳು ನಿಮ್ಮ ಸ್ಥಳದ ಸ್ಥಳೀಯ ಸೌರ ಸಮಯಗಳು.',
+      whereTitle: 'ನೀವು ಎಲ್ಲಿದ್ದೀರಿ?',
+      whereBody: 'ಸೂರ್ಯೋದಯ, ಮಧ್ಯಾಹ್ನ ಮತ್ತು ಸೂರ್ಯಾಸ್ತವನ್ನು ನಿಮ್ಮ ಸ್ಥಳದಿಂದ ಲೆಕ್ಕ ಹಾಕಲಾಗುತ್ತದೆ, ಆದ್ದರಿಂದ ನೀವು ಎಲ್ಲಿದ್ದರೂ ಸಮಯಗಳು ಸರಿಯಾಗಿರುತ್ತವೆ.',
+      useLoc: 'ನನ್ನ ಸ್ಥಳ ಬಳಸಿ', locating: 'ಸ್ಥಳ ಹುಡುಕಲಾಗುತ್ತಿದೆ…',
+      locDenied: 'ಸ್ಥಳ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. Settings → Privacy & Security → Location Services → Safari Websites ನಲ್ಲಿ ಅನುಮತಿಸಿ.',
+      locFail: 'ನಿಮ್ಮ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', locNone: 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ.',
+      noSunTitle: 'ಇಂದು ಸೂರ್ಯೋದಯವಿಲ್ಲ', noSunBody: 'ಈ ಅಕ್ಷಾಂಶದಲ್ಲಿ ಇಂದು ಸೂರ್ಯ ಉದಯಿಸುವುದೂ ಇಲ್ಲ, ಅಸ್ತಮಿಸುವುದೂ ಇಲ್ಲ.',
+      nInMin: 'ಉತ್ತಮ ಕಾಲ {m} ನಿಮಿಷಗಳಲ್ಲಿ ಆರಂಭ · {range}', nNow: 'ಉತ್ತಮ ಕಾಲ ಈಗ ಆರಂಭ · {t} ಒಳಗೆ ಅರ್ಘ್ಯ',
+      nTestBody: 'ಅಧಿಸೂಚನೆಗಳು ಕೆಲಸ ಮಾಡುತ್ತಿವೆ. ಪ್ರತಿ ಉತ್ತಮ ಕಾಲಕ್ಕೆ 30, 15, 0 ನಿಮಿಷ ಮೊದಲು ಜ್ಞಾಪಿಸಲಾಗುತ್ತದೆ.',
+      icsDesc: 'ಉತ್ತಮ ಕಾಲ {range}.\nಪ್ರಾಯಶ್ಚಿತ್ತ ಅರ್ಘ್ಯ {t} ಒಳಗೆ.\n{rule}',
+      icsIn: '{name} — {m} ನಿಮಿಷಗಳಲ್ಲಿ', icsNow: '{name} — ಉತ್ತಮ ಕಾಲ ಆರಂಭ',
+    },
+    hi: {
+      now: 'अभी', next: 'अगली', nextTomorrow: 'अगली · कल', uttamaNow: 'उत्तम काल · अभी', left: 'शेष',
+      offerBefore: '<b>{t}</b> से पहले अर्घ्य दें', uttamaRange: 'उत्तम काल <b>{range}</b>',
+      late: '<b>{name}</b> कालातीत हो गई है। <b>{t}</b> से पहले प्रायश्चित्त अर्घ्य दें ({left} शेष)।',
+      today: 'आज', prayBy: 'प्रायश्चित्त अर्घ्य {t} तक',
+      sunrise: 'सूर्योदय', noon: 'मध्याह्न', sunset: 'सूर्यास्त',
+      notifications: 'सूचनाएँ', turnOn: 'सूचनाएँ चालू करें', turnOff: 'सूचनाएँ बंद करें',
+      test: 'परीक्षण सूचना भेजें', sending: 'भेजी जा रही है…', sent: 'भेज दी गई — सूचनाएँ देखें', failed: 'विफल',
+      pushOn: 'चालू है। हर उत्तम काल से 30, 15 और 0 मिनट पहले सूचना आएगी, ऐप बंद होने पर भी।',
+      pushOff: 'हर उत्तम काल से 30, 15 और 0 मिनट पहले स्मरण, ऐप बंद होने पर भी।',
+      pushInstall: 'iPhone पर पहले इस पेज को होम स्क्रीन पर जोड़ें: <b>Share → Add to Home Screen</b>, फिर वहीं से खोलें।',
+      pushUnsupported: 'यह डिवाइस वेब सूचनाएँ समर्थित नहीं करता (iOS 16.4 या नया चाहिए)।',
+      pushDenied: 'इस ऐप की सूचनाएँ बंद हैं। Settings → Notifications → Sandhyā में चालू करें।',
+      serverDown: 'सूचना सर्वर से संपर्क नहीं हो पा रहा। थोड़ी देर में फिर कोशिश करें।',
+      pushError: 'सूचनाएँ चालू नहीं हो सकीं।',
+      timeFormat: 'समय प्रारूप', auto: 'स्वतः', h12: '12-घंटे', h24: '24-घंटे',
+      autoNote: '“स्वतः” आपके iPhone की क्षेत्र सेटिंग का पालन करता है।', language: 'भाषा',
+      calendar: 'कैलेंडर', calAdd: 'कैलेंडर में स्मरण जोड़ें',
+      calNote: 'ऑफ़लाइन विकल्प: समान अलर्ट के साथ 60 दिनों के कैलेंडर इवेंट।',
+      calMoved: 'कैलेंडर इवेंट जोड़ने के बाद आपका स्थान बदल गया है — इस स्थान के लिए फिर से जोड़ें।',
+      calRunsOut: 'कैलेंडर इवेंट {d} को समाप्त होंगे — अगला समूह जोड़ें।',
+      calRunsOutNow: 'कैलेंडर इवेंट समाप्त हो गए — अगला समूह जोड़ें।',
+      calAdded: '{d} तक कैलेंडर इवेंट जोड़े गए।',
+      footer: '1 घटिका = 24 मिनट · उत्तम काल श्रीवैष्णव आह्निक के अनुसार<br>समय आपके स्थान के स्थानीय सौर समय हैं।',
+      whereTitle: 'आप कहाँ हैं?',
+      whereBody: 'सूर्योदय, मध्याह्न और सूर्यास्त आपके स्थान से निकाले जाते हैं, ताकि आप जहाँ भी हों, समय सही रहें।',
+      useLoc: 'मेरा स्थान उपयोग करें', locating: 'स्थान खोजा जा रहा है…',
+      locDenied: 'स्थान की अनुमति नहीं दी गई। Settings → Privacy & Security → Location Services → Safari Websites में अनुमति दें।',
+      locFail: 'आपका स्थान नहीं मिल सका। फिर कोशिश करें।', locNone: 'इस ब्राउज़र में स्थान उपलब्ध नहीं है।',
+      noSunTitle: 'आज सूर्योदय नहीं', noSunBody: 'इस अक्षांश पर आज सूर्य न उगता है न डूबता है।',
+      nInMin: 'उत्तम काल {m} मिनट में आरंभ · {range}', nNow: 'उत्तम काल अभी आरंभ · {t} से पहले अर्घ्य',
+      nTestBody: 'सूचनाएँ काम कर रही हैं। हर उत्तम काल से 30, 15 और 0 मिनट पहले स्मरण मिलेगा।',
+      icsDesc: 'उत्तम काल {range}।\nप्रायश्चित्त अर्घ्य {t} तक।\n{rule}',
+      icsIn: '{name} — {m} मिनट में', icsNow: '{name} — उत्तम काल आरंभ',
+    },
+  };
+
+  const SA_WEEKDAYS = ['भानुवासरः', 'इन्दुवासरः', 'भौमवासरः', 'सौम्यवासरः', 'गुरुवासरः', 'भृगुवासरः', 'स्थिरवासरः'];
+
+  function fill(code, s, vars) {
+    const l = lang(code);
+    s = s.replace(/\[\[(.+?)\]\]/g, (_, iast) => (l.script ? translit(iast, l.script, l.opts) : iast));
+    return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s;
+  }
+
+  const I18N = {
+    LANGS,
+    lang,
+    translit,
+    /** Best default for a device: its own language if we have it, else English. */
+    detect(navLangs) {
+      for (const n of navLangs || []) {
+        const c = String(n).slice(0, 2).toLowerCase();
+        if (byCode[c]) return c;
+      }
+      return 'en';
+    },
+    t(code, key, vars) {
+      const s = (STR[code] && STR[code][key]) || STR.en[key] || key;
+      return fill(code, s, vars);
+    },
+    /** IAST source text (names, verses) in the language's script. */
+    script(code, iast) {
+      const l = lang(code);
+      return l.script ? translit(iast, l.script, l.opts) : iast;
+    },
+    brand(code) { return I18N.script(code, BRAND); },
+    sandhyaName(code, key) { return I18N.script(code, NAMES[key]); },
+    rule(code, key) { return fill(code, (RULES[code] || RULES.en)[key]); },
+    time(d, code, h12, timeZone) {
+      const o = h12 ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+      if (timeZone) o.timeZone = timeZone;
+      const loc = lang(code).locale || (typeof document === 'undefined' ? 'en-US' : []);
+      return new Date(d).toLocaleTimeString(loc, o);
+    },
+    date(d, code, opts) {
+      const l = lang(code);
+      if (code === 'sa' && opts && opts.weekday) {
+        return `${SA_WEEKDAYS[d.getDay()]}, ${d.toLocaleDateString(l.locale, { day: 'numeric', month: 'short' })}`;
+      }
+      return d.toLocaleDateString(l.locale || [], opts);
+    },
+  };
+
+  global.I18N = I18N;
+})(typeof self !== 'undefined' ? self : globalThis);

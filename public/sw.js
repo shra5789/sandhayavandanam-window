@@ -1,5 +1,5 @@
-const CACHE = 'sandhya-v4';
-const ASSETS = ['./', 'index.html', 'app.js', 'sun.js', 'schedule.js', 'manifest.webmanifest',
+const CACHE = 'sandhya-v5';
+const ASSETS = ['./', 'index.html', 'app.js', 'i18n.js', 'sun.js', 'schedule.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

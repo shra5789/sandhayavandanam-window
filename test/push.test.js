@@ -50,3 +50,14 @@ test('reminders fall 30/15/0 min before each uttama kāla, in the subscriber’s
   assert.match(msg.body, /begins in 30 minutes · 6:26\sAM – 7:14\sAM/);
   assert.match(message(next3[0], { ...sub, hour12: false }).body, /06:26 – 07:14/);
 });
+
+test('notifications are written in the subscriber’s language', () => {
+  const now = Date.parse('2026-12-18T05:00:00-06:00');
+  const base = { lat: 29.97, lng: -95.69, tz: 'America/Chicago', hour12: false };
+  const r = remindersFor(base, now).find((x) => x.at > now);
+  assert.equal(message(r, { ...base, lang: 'ta' }).title, 'ப்ராத꞉ ஸந்த்⁴யா');
+  assert.match(message(r, { ...base, lang: 'ta' }).body, /^உத்தம காலம் 30 நிமிடங்களில் தொடங்கும் · 06:26 – 07:14$/);
+  assert.equal(message(r, { ...base, lang: 'sa' }).title, 'प्रातः सन्ध्या');
+  assert.match(message(r, { ...base, lang: 'te' }).body, /ఉత్తమ కాలం 30 నిమిషాల్లో/);
+  assert.equal(message(r, { ...base, lang: 'xx' }).title, 'Prātaḥ Sandhyā'); // unknown → English
+});
