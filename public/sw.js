@@ -1,4 +1,4 @@
-const CACHE = 'sandhya-v8';
+const CACHE = 'sandhya-v9';
 const ASSETS = ['./', 'index.html', 'app.js', 'i18n.js', 'sun.js', 'schedule.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

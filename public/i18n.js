@@ -98,7 +98,7 @@
   // ---------- languages ----------
   const LANGS = [
     { code: 'en', label: 'English', script: null, locale: null },
-    { code: 'sa', label: 'संस्कृतम्', script: 'deva', locale: 'hi-IN-u-nu-latn' },
+    { code: 'sa', label: 'संस्कृतम्', script: 'deva', locale: 'hi-IN-u-nu-latn', timeLocale: 'en-US' }, // no Sanskrit time format: AM/PM, not Hindi सुबह/दोपहर
     { code: 'ta', label: 'தமிழ்', script: 'taml', locale: 'ta-IN-u-nu-latn' },
     { code: 'te', label: 'తెలుగు', script: 'telu', locale: 'te-IN-u-nu-latn', opts: { nasal: true, finalM: true } },
     { code: 'kn', label: 'ಕನ್ನಡ', script: 'knda', locale: 'kn-IN-u-nu-latn', opts: { nasal: true, finalM: true } },
@@ -390,7 +390,8 @@
     time(d, code, h12, timeZone) {
       const o = h12 ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
       if (timeZone) o.timeZone = timeZone;
-      const loc = lang(code).locale || (typeof document === 'undefined' ? 'en-US' : []);
+      const l = lang(code);
+      const loc = l.timeLocale || l.locale || (typeof document === 'undefined' ? 'en-US' : []);
       return new Date(d).toLocaleTimeString(loc, o);
     },
     date(d, code, opts) {
