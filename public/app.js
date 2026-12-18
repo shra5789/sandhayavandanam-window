@@ -21,6 +21,7 @@
     document.documentElement.lang = lang;
     document.body.dataset.lang = lang;
     document.title = I18N.brand(lang);
+    $('openSettings').setAttribute('aria-label', t('settings'));
     $('brand').textContent = I18N.brand(lang);
     for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
     $('langs').innerHTML = I18N.LANGS.map((l) =>
@@ -358,6 +359,23 @@
     else if (daysLeft < 7) el.innerHTML = `<b>${daysLeft <= 0 ? t('calRunsOutNow') : t('calRunsOut', { d: until })}</b>`;
     else el.textContent = t('calAdded', { d: until });
   }
+
+  // ---------- settings page ----------
+  function showSettings(open, fromHistory) {
+    const home = $('home'), view = $('settingsView');
+    if (open === !view.hidden) return;
+    home.hidden = open; view.hidden = !open;
+    home.classList.toggle('view-back', !open);
+    window.scrollTo(0, 0);
+    if (!fromHistory) {
+      if (open) history.pushState({ settings: true }, '', '#settings');
+      else if (history.state && history.state.settings) history.back();
+    }
+  }
+  $('openSettings').onclick = () => showSettings(true);
+  $('closeSettings').onclick = () => showSettings(false);
+  window.addEventListener('popstate', () => showSettings(location.hash === '#settings', true));
+  if (location.hash === '#settings') history.replaceState(null, '', location.pathname);
 
   // ---------- boot ----------
   let tick;

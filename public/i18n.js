@@ -133,7 +133,7 @@
 
   const STR = {
     en: {
-      now: 'now', next: 'Next', nextTomorrow: 'Next · tomorrow', uttamaNow: 'Uttama kāla · now', left: 'left',
+      now: 'now', settings: 'Settings', next: 'Next', nextTomorrow: 'Next · tomorrow', uttamaNow: 'Uttama kāla · now', left: 'left',
       offerBefore: 'Offer arghya before <b>{t}</b>', uttamaRange: 'Uttama kāla <b>{range}</b>',
       late: '<b>{name}</b> is kālātīta. Offer prāyaścitta arghya before <b>{t}</b> ({left} left).',
       today: 'Today', prayBy: 'Prāyaścitta arghya by {t}',
@@ -168,7 +168,7 @@
       icsIn: '{name} in {m} minutes', icsNow: '{name} — uttama kāla begins',
     },
     sa: {
-      now: 'इदानीम्', next: 'अनन्तरम्', nextTomorrow: 'अनन्तरम् · श्वः', uttamaNow: 'उत्तमकालः · इदानीम्', left: 'अवशिष्टम्',
+      now: 'इदानीम्', settings: 'विन्यासाः', next: 'अनन्तरम्', nextTomorrow: 'अनन्तरम् · श्वः', uttamaNow: 'उत्तमकालः · इदानीम्', left: 'अवशिष्टम्',
       offerBefore: '<b>{t}</b> पूर्वम् अर्घ्यं प्रदद्यात्', uttamaRange: 'उत्तमकालः <b>{range}</b>',
       late: '<b>{name}</b> — कालातीतम्। <b>{t}</b> पूर्वं प्रायश्चित्तार्घ्यं प्रदद्यात् ({left} अवशिष्टम्)।',
       today: 'अद्य', prayBy: 'प्रायश्चित्तार्घ्यम् — {t} पर्यन्तम्',
@@ -201,7 +201,7 @@
       icsIn: '{name} — {m} निमेषेषु', icsNow: '{name} — उत्तमकालः आरभते',
     },
     ta: {
-      now: 'இப்போது', next: 'அடுத்தது', nextTomorrow: 'அடுத்தது · நாளை', uttamaNow: '[[uttama kālam]] · இப்போது', left: 'மீதம்',
+      now: 'இப்போது', settings: 'அமைப்புகள்', next: 'அடுத்தது', nextTomorrow: 'அடுத்தது · நாளை', uttamaNow: '[[uttama kālam]] · இப்போது', left: 'மீதம்',
       offerBefore: '<b>{t}</b> முன்பாக [[arghyam]] அளிக்கவும்', uttamaRange: '[[uttama kālam]] <b>{range}</b>',
       late: '<b>{name}</b> [[kālātītam]] ஆகிவிட்டது. <b>{t}</b> முன்பாக [[prāyaścitta arghyam]] அளிக்கவும் ({left} மீதம்).',
       today: 'இன்று', prayBy: '[[prāyaścitta arghyam]]: {t} வரை',
@@ -237,7 +237,7 @@
       icsIn: '{name} — {m} நிமிடங்களில்', icsNow: '{name} — [[uttama kālam]] தொடங்குகிறது',
     },
     te: {
-      now: 'ఇప్పుడు', next: 'తదుపరి', nextTomorrow: 'తదుపరి · రేపు', uttamaNow: 'ఉత్తమ కాలం · ఇప్పుడు', left: 'మిగిలి ఉంది',
+      now: 'ఇప్పుడు', settings: 'సెట్టింగ్‌లు', next: 'తదుపరి', nextTomorrow: 'తదుపరి · రేపు', uttamaNow: 'ఉత్తమ కాలం · ఇప్పుడు', left: 'మిగిలి ఉంది',
       offerBefore: '<b>{t}</b> లోపు అర్ఘ్యం ఇవ్వండి', uttamaRange: 'ఉత్తమ కాలం <b>{range}</b>',
       late: '<b>{name}</b> కాలాతీతమైంది. <b>{t}</b> లోపు ప్రాయశ్చిత్త అర్ఘ్యం ఇవ్వండి ({left} మిగిలి ఉంది).',
       today: 'ఈ రోజు', prayBy: 'ప్రాయశ్చిత్త అర్ఘ్యం {t} లోపు',
@@ -272,7 +272,7 @@
       icsIn: '{name} — {m} నిమిషాల్లో', icsNow: '{name} — ఉత్తమ కాలం మొదలు',
     },
     kn: {
-      now: 'ಈಗ', next: 'ಮುಂದಿನದು', nextTomorrow: 'ಮುಂದಿನದು · ನಾಳೆ', uttamaNow: 'ಉತ್ತಮ ಕಾಲ · ಈಗ', left: 'ಬಾಕಿ',
+      now: 'ಈಗ', settings: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು', next: 'ಮುಂದಿನದು', nextTomorrow: 'ಮುಂದಿನದು · ನಾಳೆ', uttamaNow: 'ಉತ್ತಮ ಕಾಲ · ಈಗ', left: 'ಬಾಕಿ',
       offerBefore: '<b>{t}</b> ಒಳಗೆ ಅರ್ಘ್ಯ ನೀಡಿ', uttamaRange: 'ಉತ್ತಮ ಕಾಲ <b>{range}</b>',
       late: '<b>{name}</b> ಕಾಲಾತೀತವಾಗಿದೆ. <b>{t}</b> ಒಳಗೆ ಪ್ರಾಯಶ್ಚಿತ್ತ ಅರ್ಘ್ಯ ನೀಡಿ ({left} ಬಾಕಿ).',
       today: 'ಇಂದು', prayBy: 'ಪ್ರಾಯಶ್ಚಿತ್ತ ಅರ್ಘ್ಯ {t} ಒಳಗೆ',

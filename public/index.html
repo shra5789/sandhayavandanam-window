@@ -46,7 +46,7 @@
   }
   header { display: flex; justify-content: space-between; align-items: baseline; }
   .brand { font-family: var(--serif); font-size: 1.35rem; font-weight: 500; letter-spacing: .02em; }
-  .loc { display: inline-flex; align-items: center; gap: .4rem; max-width: 55%; font: 500 .85rem var(--sans); color: var(--ink);
+  .loc { display: inline-flex; align-items: center; gap: .4rem; max-width: 55%; min-width: 0; font: 500 .85rem var(--sans); color: var(--ink);
     background: none; border: 0; cursor: pointer; padding: .25rem 0; }
   .loc span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .loc svg { flex: none; width: 1rem; height: 1rem; fill: var(--glow); transition: fill 1.2s ease; }
@@ -102,7 +102,23 @@
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(0,0,0,.22); border-radius: .8rem; padding: .25rem; gap: .25rem; }
   .seg button { font: 500 .85rem var(--sans); color: var(--muted); background: none; border: 0; border-radius: .6rem; padding: .6rem 0; cursor: pointer; }
   .seg button.on { background: var(--ink); color: #1a1222; }
-  .langs { grid-template-columns: repeat(3, 1fr); }
+  .hdr-r { display: flex; align-items: center; gap: .9rem; min-width: 0; max-width: 62%; }
+  .hdr-r .loc { max-width: none; min-width: 0; }
+  .icon-btn { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: -.4rem -.45rem -.4rem 0;
+    background: none; border: 0; color: var(--ink); cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+  .icon-btn svg { width: 1.35rem; height: 1.35rem; fill: currentColor; opacity: .85; }
+  .icon-btn:active { background: var(--faint); }
+  .settings-hdr { display: flex; align-items: center; gap: .5rem; justify-content: flex-start; margin-bottom: .25rem; }
+  .settings-hdr .back { margin: 0 0 0 -.6rem; }
+  .settings-hdr .back svg { fill: none; opacity: 1; }
+  .settings-hdr h1 { font-family: var(--serif); font-weight: 500; font-size: 2rem; line-height: 1.2; }
+  #settingsView .card + .card { margin-top: 0; }
+  .view-in { animation: slideIn .28s cubic-bezier(.2,.8,.2,1); }
+  .view-back { animation: fadeIn .22s ease; }
+  @keyframes slideIn { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .langs { display: flex !important; flex-wrap: wrap; justify-content: center; }
+  .langs button { flex: 0 0 calc((100% - .5rem) / 3); }
   .langs button { font-size: .95rem; }
   .langs button:lang(en) { font-family: var(--serif); font-size: 1.05rem; }
   .langs button:lang(sa), .langs button:lang(hi) { font-family: 'Noto Sans Devanagari', sans-serif; }
@@ -126,10 +142,13 @@
 </style>
 </head>
 <body data-phase="pratah">
-<main>
+<main id="home">
   <header style="align-items:center">
     <div class="brand" id="brand">Sandhyāvandanam</div>
-    <button class="loc" id="loc">—</button>
+    <div class="hdr-r">
+      <button class="loc" id="loc">—</button>
+      <button class="icon-btn" id="openSettings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 .05-.94 7.07 7.07 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54a7.3 7.3 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
+    </div>
   </header>
 
   <section class="empty" id="needLoc" hidden>
@@ -167,32 +186,39 @@
       <div class="rule" id="rule"></div>
     </section>
 
-    <section class="card" style="margin-top:1.25rem" id="remind">
+    <footer style="margin-top:1.5rem" data-i18n="footer"></footer>
+  </div>
+</main>
+
+<main id="settingsView" class="view-in" hidden>
+  <header class="settings-hdr">
+    <button class="icon-btn back" id="closeSettings" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h1 data-i18n="settings">Settings</h1>
+  </header>
+    <section class="card" id="remind">
       <h2 data-i18n="notifications"></h2>
       <button class="btn" id="push">Turn on notifications</button>
       <p class="note" id="pushStatus"></p>
       <button class="btn ghost" id="test" hidden data-i18n="test"></button>
     </section>
 
-    <section class="card" style="margin-top:1.25rem">
+    <section class="card">
       <h2 data-i18n="timeFormat"></h2>
       <div class="seg" id="fmt"><button data-v="auto" data-i18n="auto"></button><button data-v="12" data-i18n="h12"></button><button data-v="24" data-i18n="h24"></button></div>
       <p class="note" data-i18n="autoNote"></p>
     </section>
 
-    <section class="card" style="margin-top:1.25rem">
+    <section class="card">
       <h2 data-i18n="language"></h2>
       <div class="seg langs" id="langs"></div>
     </section>
 
-    <section class="card" style="margin-top:1.25rem">
+    <section class="card">
       <h2 data-i18n="calendar"></h2>
       <button class="btn ghost" id="cal" style="margin-top:0" data-i18n="calAdd"></button>
       <p class="note" id="calStatus"></p>
     </section>
 
-    <footer style="margin-top:1.5rem" data-i18n="footer"></footer>
-  </div>
 </main>
 <script src="i18n.js"></script>
 <script src="sun.js"></script>
