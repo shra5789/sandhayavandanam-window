@@ -43,7 +43,7 @@
 
   const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const placeFor = (l) => `${l.lat.toFixed(3)},${l.lng.toFixed(3)}`;
+  const placeFor = (l) => `${l.lat.toFixed(2)},${l.lng.toFixed(2)}`;
 
   function renderLoc(text) {
     const el = $('loc');
@@ -79,9 +79,11 @@
     }
   }
 
-  function locate() {
+  let lastLocate = 0;
+  function locate(quiet) {
+    lastLocate = Date.now();
     if (!navigator.geolocation) { $('locErr').textContent = 'Location is not available in this browser.'; return; }
-    if (loc) renderLoc('Locating…'); else $('loc').textContent = 'Locating…';
+    if (!loc) $('loc').textContent = 'Locating…'; else if (quiet !== true) renderLoc('Locating…');
     navigator.geolocation.getCurrentPosition(
       (p) => {
         loc = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now() };
@@ -95,7 +97,7 @@
           : 'Could not get your location. Try again.';
         if (loc) renderLoc(); else showNeedLoc();
       },
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 30 * 60 * 1000 }
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 2 * 60 * 1000 }
     );
   }
 
@@ -360,13 +362,19 @@
   $('loc').onclick = locate;
   $('cal').onclick = exportCalendar;
   $('test').onclick = testPush;
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && loc) { lastRowsKey = ''; render(); } });
+  // Re-locate whenever the app comes to the foreground (iOS often resumes it
+  // rather than reloading it), at most once a minute.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !loc) return;
+    lastRowsKey = ''; render();
+    if (Date.now() - lastLocate > 60e3) locate(true);
+  });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   renderFmt();
   renderPushStatus();
   if (loc) {
     start();
-    if (Date.now() - loc.ts > 6 * 3600e3) locate(); else syncPush();
+    locate(true); // fresh fix on every open; the saved one shows meanwhile
   } else showNeedLoc();
 })();
