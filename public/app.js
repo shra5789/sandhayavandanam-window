@@ -65,7 +65,7 @@
 
   const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const placeFor = (l) => `p2:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // p2: most-specific names
+  const placeFor = (l) => `c:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // c: city-first names
 
   function renderLoc(text) {
     const el = $('loc');
@@ -81,12 +81,12 @@
       async () => {
         const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
         const j = await r.json();
-        return j.locality || j.city || j.principalSubdivision; // most specific first
+        return j.city || j.locality || j.principalSubdivision;
       },
       async () => {
-        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=${lat}&lon=${lng}`);
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
         const a = (await r.json()).address || {};
-        return a.neighbourhood || a.hamlet || a.quarter || a.suburb || a.village || a.town || a.city || a.county || a.state;
+        return a.city || a.town || a.village || a.hamlet || a.suburb || a.county || a.state;
       },
     ];
     for (const src of sources) {
