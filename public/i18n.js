@@ -98,7 +98,7 @@
   // ---------- languages ----------
   const LANGS = [
     { code: 'en', label: 'English', script: null, locale: null },
-    { code: 'sa', label: 'संस्कृतम्', script: 'deva', locale: 'hi-IN-u-nu-latn', timeLocale: 'en-US' }, // no Sanskrit time format: AM/PM, not Hindi सुबह/दोपहर
+    { code: 'sa', label: 'संस्कृतम्', script: 'deva', locale: 'en-US' }, // no Sanskrit locale exists: Sanskrit weekdays, English months, AM/PM
     { code: 'ta', label: 'தமிழ்', script: 'taml', locale: 'ta-IN-u-nu-latn' },
     { code: 'te', label: 'తెలుగు', script: 'telu', locale: 'te-IN-u-nu-latn', opts: { nasal: true, finalM: true } },
     { code: 'kn', label: 'ಕನ್ನಡ', script: 'knda', locale: 'kn-IN-u-nu-latn', opts: { nasal: true, finalM: true } },
@@ -205,7 +205,7 @@
       whereBody: 'सूर्योदयः, मध्याह्नः, सूर्यास्तः च भवतः स्थानात् गण्यन्ते, अतः यत्र कुत्रापि कालाः सम्यक् भवन्ति।',
       useLoc: 'मम स्थानम् उपयुङ्क्ष्व', locating: 'स्थानम् अन्विष्यते…',
       locDenied: 'स्थानानुमतिः निषिद्धा। Settings → Privacy & Security → Location Services → Safari Websites इत्यत्र अनुमन्यस्व।',
-      locFail: 'स्थानं न लब्धम्। पुनः प्रयतस्व।', locNone: 'अस्मिन् ब्राउज़र्-मध्ये स्थानं न लभ्यते।',
+      locFail: 'स्थानं न लब्धम्। पुनः प्रयतस्व।', locNone: 'अस्मिन् जालदर्शके स्थानं न लभ्यते।',
       noSunTitle: 'अद्य सूर्योदयः नास्ति', noSunBody: 'अस्मिन् अक्षांशे अद्य सूर्यः न उदेति न अस्तमेति।',
       nInMin: 'उत्तमकालः {m} निमेषेषु आरभते · {range}', nNow: 'उत्तमकालः इदानीम् आरभते · {t} पूर्वम् अर्घ्यम्',
       nTestBody: 'सूचनाः सम्यक् कार्यं कुर्वन्ति। प्रत्येकस्मात् उत्तमकालात् 30, 15, 0 निमेषेभ्यः पूर्वं स्मारणं भविष्यति।',
@@ -391,7 +391,7 @@
       const o = h12 ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
       if (timeZone) o.timeZone = timeZone;
       const l = lang(code);
-      const loc = l.timeLocale || l.locale || (typeof document === 'undefined' ? 'en-US' : []);
+      const loc = l.locale || (typeof document === 'undefined' ? 'en-US' : []);
       return new Date(d).toLocaleTimeString(loc, o);
     },
     date(d, code, opts) {
