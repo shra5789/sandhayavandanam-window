@@ -183,7 +183,9 @@
     document.body.dataset.phase = hero.key;
 
     if (st.active) {
-      $('eyebrow').textContent = t('uttamaNow');
+      // A bright, pulsing "now" badge so it's obvious the window is open.
+      const kala = t('uttamaNow').split(' · ')[0];
+      $('eyebrow').innerHTML = `<span class="live"><i></i>${t('now')}</span><span class="kala">${kala}</span>`;
       $('count').innerHTML = countdown(hero.end - now) + `<small>${t('left')}</small>`;
       $('window').innerHTML = t('offerBefore', { t: fmt(hero.end) });
     } else {

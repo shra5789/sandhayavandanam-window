@@ -53,6 +53,17 @@
 
   .hero { text-align: center; padding: 2.25rem 0 1.5rem; }
   .eyebrow { font-size: .7rem; text-transform: uppercase; letter-spacing: .22em; color: var(--muted); }
+  .eyebrow:has(.live) { display: flex; align-items: center; justify-content: center; gap: .65rem; flex-wrap: wrap; }
+  .live { display: inline-flex; align-items: center; gap: .45rem; padding: .38rem .85rem .38rem .7rem; border-radius: 2rem;
+    background: var(--glow); color: #1a1222; font-weight: 700; font-size: .8rem; letter-spacing: .18em;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow) 60%, transparent), 0 4px 18px color-mix(in srgb, var(--glow) 45%, transparent);
+    animation: liveRing 2s ease-out infinite; }
+  .live i { width: .5rem; height: .5rem; border-radius: 50%; background: #1a1222; animation: liveDot 1s ease-in-out infinite alternate; }
+  .eyebrow .kala { color: var(--ink); opacity: .8; }
+  @keyframes liveRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow) 55%, transparent), 0 4px 18px color-mix(in srgb, var(--glow) 45%, transparent); }
+    100% { box-shadow: 0 0 0 .7rem transparent, 0 4px 18px color-mix(in srgb, var(--glow) 45%, transparent); } }
+  @keyframes liveDot { to { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .live, .live i { animation: none; } }
   .hero h1 { font-family: var(--serif); font-weight: 500; font-size: 2.6rem; line-height: 1.1; margin: .55rem 0 1.1rem; }
   .count {
     font-family: var(--sans); font-weight: 300; font-size: clamp(3.4rem, 17vw, 4.6rem);
@@ -134,6 +145,8 @@
   body[data-lang="kn"] { --serif: 'Cormorant Garamond', 'Noto Serif Kannada', serif; --sans: 'Inter', 'Noto Sans Kannada', sans-serif; }
   body[data-lang="ml"] { --serif: 'Cormorant Garamond', 'Noto Serif Malayalam', serif; --sans: 'Inter', 'Noto Sans Malayalam', sans-serif; }
   body:not([data-lang="en"]) :is(.eyebrow, .card h2, .sun span, .row .pill) { letter-spacing: .02em; text-transform: none; font-size: .78rem; }
+  body:not([data-lang="en"]) .live { letter-spacing: .02em; font-size: .85rem; }
+  body:not([data-lang="en"]) .count small { letter-spacing: .02em; }
   body:not([data-lang="en"]) .verse { font-style: normal; font-size: 1rem; line-height: 1.75; }
   body:not([data-lang="en"]) :is(.hero h1) { font-size: 2.1rem; line-height: 1.35; }
   body:not([data-lang="en"]) .row .nm { font-size: 1.05rem; }
