@@ -93,6 +93,11 @@
   .empty { text-align: center; padding: 5rem 1rem; }
   .empty h1 { font-family: var(--serif); font-weight: 500; font-size: 2rem; margin-bottom: .8rem; }
   .empty p { color: var(--muted); font-size: .9rem; line-height: 1.5; margin-bottom: 1.5rem; }
+  .btn.ghost#push { margin-top: 0; }
+  .btn:disabled { opacity: .5; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(0,0,0,.22); border-radius: .8rem; padding: .25rem; gap: .25rem; }
+  .seg button { font: 500 .85rem var(--sans); color: var(--muted); background: none; border: 0; border-radius: .6rem; padding: .6rem 0; cursor: pointer; }
+  .seg button.on { background: var(--ink); color: #1a1222; }
   [hidden] { display: none !important; }
   footer { text-align: center; font-size: .68rem; color: var(--muted); line-height: 1.6; }
 </style>
@@ -140,11 +145,22 @@
     </section>
 
     <section class="card" style="margin-top:1.25rem" id="remind">
-      <h2>Reminders</h2>
-      <button class="btn" id="cal">Add reminders to Calendar</button>
-      <p class="note">Alerts 30, 15 and 0 minutes before each uttama kāla, for the next 60 days at this location. <span id="calStatus"></span></p>
-      <button class="btn ghost" id="notif">Also notify while the app is open</button>
-      <p class="note" id="notifStatus"></p>
+      <h2>Notifications</h2>
+      <button class="btn" id="push">Turn on notifications</button>
+      <p class="note" id="pushStatus"></p>
+      <button class="btn ghost" id="test" hidden>Send a test notification</button>
+    </section>
+
+    <section class="card" style="margin-top:1.25rem">
+      <h2>Time format</h2>
+      <div class="seg" id="fmt"><button data-v="auto">Auto</button><button data-v="12">12-hour</button><button data-v="24">24-hour</button></div>
+      <p class="note">Auto follows your iPhone’s region settings.</p>
+    </section>
+
+    <section class="card" style="margin-top:1.25rem">
+      <h2>Calendar</h2>
+      <button class="btn ghost" id="cal" style="margin-top:0">Add reminders to Calendar</button>
+      <p class="note" id="calStatus"></p>
     </section>
 
     <footer style="margin-top:1.5rem">

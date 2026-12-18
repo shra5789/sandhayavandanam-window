@@ -1,16 +1,39 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const LOC_KEY = 'sandhya.loc', CAL_KEY = 'sandhya.cal', NOTIF_KEY = 'sandhya.notif';
+  const LOC_KEY = 'sandhya.loc', CAL_KEY = 'sandhya.cal', FMT_KEY = 'sandhya.hourfmt';
   const REMIND_MIN = [30, 15, 0];
   const CAL_DAYS = 60;
 
-  const fmt = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const fmtDay = (d) => d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
   const pad = (n) => String(n).padStart(2, '0');
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
   let loc = load(LOC_KEY);
+
+  // ---------- time format: Auto follows the device's region settings ----------
+  const fmtPref = () => load(FMT_KEY) || 'auto';
+  function hour12() {
+    const p = fmtPref();
+    if (p === '12') return true;
+    if (p === '24') return false;
+    return new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hour12 !== false;
+  }
+  function fmt(d) {
+    const h12 = hour12();
+    return d.toLocaleTimeString([], h12
+      ? { hour: 'numeric', minute: '2-digit', hour12: true }
+      : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
+  const fmtDay = (d) => d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+
+  function renderFmt() {
+    for (const b of $('fmt').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === fmtPref());
+  }
+  $('fmt').onclick = (e) => {
+    const v = e.target.dataset && e.target.dataset.v;
+    if (!v) return;
+    save(FMT_KEY, v); renderFmt(); lastRowsKey = ''; render(); syncPush();
+  };
 
   // ---------- location ----------
   function locLabel(l) {
@@ -26,6 +49,7 @@
         loc = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now() };
         save(LOC_KEY, loc);
         start();
+        syncPush();
       },
       (err) => {
         $('locErr').textContent = err.code === 1
@@ -98,12 +122,114 @@
       $('set').textContent = fmt(plan.sun.sunset);
       $('verse').textContent = hero.verse;
       $('rule').textContent = hero.rule;
-      scheduleInAppNotifications(st.list);
       renderCalStatus();
     }
   }
 
-  // ---------- calendar (.ics) reminders: reliable native iOS alerts ----------
+  // ---------- push notifications (sent by the server, arrive even when the app is closed) ----------
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const sameKey = (a, b) => a && b && a.byteLength === b.byteLength && new Uint8Array(a).every((x, i) => x === b[i]);
+
+  async function api(path, body) {
+    const res = await fetch('api/' + path, body
+      ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+      : { cache: 'no-store' });
+    if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error('server ' + res.status);
+    return res.json();
+  }
+
+  async function currentSub() {
+    if (!pushSupported()) return null;
+    const reg = await navigator.serviceWorker.ready;
+    return reg.pushManager.getSubscription();
+  }
+
+  async function syncPush(sub) {
+    try {
+      sub = sub || (Notification.permission === 'granted' && await currentSub());
+      if (!sub || !loc) return;
+      await api('subscribe', {
+        subscription: sub.toJSON(), lat: loc.lat, lng: loc.lng,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hour12: hour12(),
+      });
+    } catch (e) { /* offline; will sync next time */ }
+  }
+
+  async function enablePush() {
+    $('push').disabled = true;
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') return;
+      const { publicKey } = await api('vapid-public-key');
+      const key = b64uToBytes(publicKey);
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && !sameKey(sub.options.applicationServerKey, key)) { await sub.unsubscribe(); sub = null; }
+      sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      await syncPush(sub);
+    } catch (e) {
+      $('pushStatus').textContent = /server/.test(e.message)
+        ? 'The notification server isn’t reachable. The app must be deployed with its Cloudflare worker (see README).'
+        : 'Could not turn on notifications: ' + e.message;
+      $('push').disabled = false;
+      return;
+    }
+    $('push').disabled = false;
+    renderPushStatus();
+  }
+
+  async function disablePush() {
+    const sub = await currentSub();
+    if (sub) {
+      try { await api('unsubscribe', { endpoint: sub.endpoint }); } catch {}
+      await sub.unsubscribe();
+    }
+    renderPushStatus();
+  }
+
+  async function testPush() {
+    $('test').disabled = true; $('test').textContent = 'Sending…';
+    try {
+      const sub = await currentSub();
+      const r = await api('test', { endpoint: sub.endpoint });
+      $('test').textContent = r.ok ? 'Sent — check your notifications' : `Failed (${r.status || r.error})`;
+    } catch (e) { $('test').textContent = 'Failed: ' + e.message; }
+    setTimeout(() => { $('test').disabled = false; $('test').textContent = 'Send a test notification'; }, 4000);
+  }
+
+  async function renderPushStatus() {
+    const btn = $('push'), el = $('pushStatus');
+    $('test').hidden = true;
+    if (!pushSupported()) {
+      btn.disabled = true;
+      el.innerHTML = isStandalone()
+        ? 'This device doesn’t support web notifications (iOS 16.4 or later is needed).'
+        : 'On iPhone, add this page to your Home Screen first: tap <b>Share → Add to Home Screen</b>, then open it from there.';
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      btn.disabled = true;
+      el.textContent = 'Notifications are turned off for this app. Turn them on in Settings → Notifications → Sandhyā.';
+      return;
+    }
+    const sub = Notification.permission === 'granted' && await currentSub();
+    btn.disabled = false;
+    if (sub) {
+      btn.textContent = 'Turn off notifications';
+      btn.onclick = disablePush;
+      btn.classList.add('ghost');
+      $('test').hidden = false;
+      el.textContent = 'On. You’ll be notified 30, 15 and 0 minutes before each uttama kāla, even when the app is closed.';
+    } else {
+      btn.textContent = 'Turn on notifications';
+      btn.onclick = enablePush;
+      btn.classList.remove('ghost');
+      el.textContent = 'Reminders 30, 15 and 0 minutes before each uttama kāla, even when the app is closed.';
+    }
+  }
+
+  // ---------- calendar (.ics) backup ----------
   const icsDate = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const icsEsc = (s) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
   function fold(line) {
@@ -153,11 +279,10 @@
     return { text: lines.map(fold).join('\r\n') + '\r\n', until: last };
   }
 
-  async function exportCalendar() {
+  function exportCalendar() {
     const { text, until } = buildICS();
     const name = 'sandhyavandanam.ics';
-    const file = new File([text], name, { type: 'text/calendar' });
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(new File([text], name, { type: 'text/calendar' }));
     const a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -173,51 +298,12 @@
 
   function renderCalStatus() {
     const c = load(CAL_KEY), el = $('calStatus');
-    if (!c) { el.textContent = 'Tap, then choose “Add All”.'; return; }
+    if (!c) { el.textContent = 'An offline backup: 60 days of Calendar events with the same alerts.'; return; }
     const daysLeft = (c.until - Date.now()) / 864e5;
-    const moved = loc && distKm(c, loc) > 50;
-    if (moved) el.innerHTML = '<b>You have moved since adding reminders — add them again for this location.</b>';
-    else if (daysLeft < 7) el.innerHTML = `<b>Reminders run out ${daysLeft <= 0 ? 'now' : 'on ' + new Date(c.until).toLocaleDateString([], { month: 'short', day: 'numeric' })} — add the next batch.</b>`;
-    else el.textContent = `Added through ${new Date(c.until).toLocaleDateString([], { month: 'short', day: 'numeric' })}.`;
-  }
-
-  // ---------- in-app notifications (only fire while the app is running) ----------
-  let timers = [];
-  function scheduleInAppNotifications(list) {
-    timers.forEach(clearTimeout); timers = [];
-    if (!load(NOTIF_KEY) || !('Notification' in window) || Notification.permission !== 'granted') return;
-    const now = Date.now();
-    for (const x of list) for (const m of REMIND_MIN) {
-      const at = +x.start - m * 60000, wait = at - now;
-      if (wait <= 0 || wait > 12 * 3600e3) continue;
-      timers.push(setTimeout(async () => {
-        const body = m ? `Uttama kāla begins in ${m} minutes (${fmt(x.start)} – ${fmt(x.end)}).` : `Uttama kāla begins now — until ${fmt(x.end)}.`;
-        const reg = await navigator.serviceWorker?.ready;
-        if (reg) reg.showNotification(x.name, { body, tag: `${x.key}-${m}`, icon: 'icons/icon-192.png' });
-        else new Notification(x.name, { body });
-      }, wait));
-    }
-  }
-
-  function renderNotifStatus() {
-    const el = $('notifStatus'), btn = $('notif');
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (!('Notification' in window)) {
-      btn.disabled = true;
-      el.textContent = standalone ? 'Notifications are not supported here.' : 'On iPhone, add this page to your Home Screen first (Share → Add to Home Screen).';
-      return;
-    }
-    const on = load(NOTIF_KEY) && Notification.permission === 'granted';
-    btn.textContent = on ? 'In-app notifications: on' : 'Also notify while the app is open';
-    el.textContent = Notification.permission === 'denied'
-      ? 'Notifications are blocked for this app in iOS Settings.'
-      : 'iOS pauses web apps in the background, so these only fire while the app is open. Calendar reminders work any time.';
-  }
-
-  async function toggleNotif() {
-    if (load(NOTIF_KEY) && Notification.permission === 'granted') save(NOTIF_KEY, false);
-    else if ((await Notification.requestPermission()) === 'granted') save(NOTIF_KEY, true);
-    lastRowsKey = ''; renderNotifStatus(); render();
+    const until = new Date(c.until).toLocaleDateString([], { month: 'short', day: 'numeric' });
+    if (loc && distKm(c, loc) > 50) el.innerHTML = '<b>You have moved since adding Calendar events — add them again for this location.</b>';
+    else if (daysLeft < 7) el.innerHTML = `<b>Calendar events run out ${daysLeft <= 0 ? 'now' : 'on ' + until} — add the next batch.</b>`;
+    else el.textContent = `Calendar events added through ${until}.`;
   }
 
   // ---------- boot ----------
@@ -234,11 +320,14 @@
   $('askLoc').onclick = locate;
   $('loc').onclick = locate;
   $('cal').onclick = exportCalendar;
-  $('notif').onclick = toggleNotif;
+  $('test').onclick = testPush;
   document.addEventListener('visibilitychange', () => { if (!document.hidden && loc) { lastRowsKey = ''; render(); } });
 
-  renderNotifStatus();
-  if (loc) { start(); if (Date.now() - loc.ts > 6 * 3600e3) locate(); } else showNeedLoc();
-
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  renderFmt();
+  renderPushStatus();
+  if (loc) {
+    start();
+    if (Date.now() - loc.ts > 6 * 3600e3) locate(); else syncPush();
+  } else showNeedLoc();
 })();

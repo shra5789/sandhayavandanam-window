@@ -1,4 +1,4 @@
-const CACHE = 'sandhya-v1';
+const CACHE = 'sandhya-v2';
 const ASSETS = ['./', 'index.html', 'app.js', 'sun.js', 'schedule.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -14,7 +14,7 @@ self.addEventListener('activate', (e) => {
 
 // Network first (so updates arrive), falling back to cache when offline.
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).pathname.includes('/api/')) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {
@@ -26,6 +26,15 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
+});
+
+// Reminders pushed from the server (30, 15 and 0 minutes before uttama kāla).
+self.addEventListener('push', (e) => {
+  let d = { title: 'Sandhyāvandanam', body: '' };
+  try { if (e.data) d = e.data.json(); } catch { if (e.data) d.body = e.data.text(); }
+  e.waitUntil(self.registration.showNotification(d.title, {
+    body: d.body, tag: d.tag, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+  }));
 });
 
 self.addEventListener('notificationclick', (e) => {

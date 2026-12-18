@@ -1,0 +1,20 @@
+name = "sandhyavandanam"
+main = "worker/index.js"
+compatibility_date = "2025-09-01"
+
+# The app itself (index.html, app.js, …). Requests that don't match a file,
+# i.e. /api/*, go to the worker.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "SCHEDULER"
+class_name = "Scheduler"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Scheduler"]
+
+[observability]
+enabled = true
