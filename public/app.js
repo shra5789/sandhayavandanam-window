@@ -24,10 +24,13 @@
     $('openSettings').setAttribute('aria-label', t('settings'));
     $('brand').textContent = I18N.brand(lang);
     for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
-    $('langs').innerHTML = I18N.LANGS.map((l) =>
+    const langBtns = I18N.LANGS.map((l) =>
       `<button data-v="${l.code}" lang="${l.code}" class="${l.code === lang ? 'on' : ''}">${l.label}</button>`).join('');
+    $('langs').innerHTML = langBtns;
+    $('instLangs').innerHTML = langBtns;
+    if (!$('installView').hidden) renderInstall();
   }
-  $('langs').onclick = (e) => {
+  $('langs').onclick = $('instLangs').onclick = (e) => {
     const v = e.target.dataset && e.target.dataset.v;
     if (!v || v === lang) return;
     lang = v; save(LANG_KEY, v);
@@ -184,6 +187,12 @@
   }
 
   // ---------- push notifications (sent by the server, arrive even when the app is closed) ----------
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isIPad = isIOS && !/iPhone|iPod/.test(ua);
+  const isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+  // Safari 26 moved Share behind the ••• button and added "Open as Web App".
+  const newSafari = +((ua.match(/Version\/(\d+)/) || [])[1] || 0) >= 26;
   const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -257,6 +266,7 @@
     const btn = $('push'), el = $('pushStatus');
     $('test').hidden = true;
     btn.textContent = t('turnOn'); btn.classList.remove('ghost');
+    $('showInstall').hidden = !(isIOS && !isStandalone());
     if (!pushSupported()) {
       btn.disabled = true;
       el.innerHTML = t(isStandalone() ? 'pushUnsupported' : 'pushInstall');
@@ -401,10 +411,94 @@
     if (Date.now() - lastLocate > 60e3) locate(true);
   });
 
+
+  // ---------- install guide: shown in Safari until the app is opened from the Home Screen ----------
+  const INST_KEY = 'sandhya.installSkip';
+  const ICON = 'icons/apple-touch-icon.png';
+  const SHARE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg>';
+  const PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const host = location.host.split('.')[0] || 'sandhya';
+  let instStep = 0, instDone = false;
+  const mocks = [
+    () => newSafari
+      ? `<div class="page"></div>
+         <div class="m-menu"><div>Copy</div><div class="hl">Share ${SHARE_SVG}</div><div>Add Bookmark</div></div>
+         <div class="m-bar"><div class="m-round">‹</div><div class="m-pill">🔒 ${host}…</div><div class="m-round hl">•••</div></div>`
+      : `<div class="page"></div><div class="m-addr">🔒 ${host}…</div>
+         <div class="m-tools"><span>‹</span><span>›</span><span class="hl">${SHARE_SVG}</span><span>□</span><span>⧉</span></div>`,
+    () => `<div class="page"></div><div class="m-sheet"><div class="grab"></div>
+         <div class="m-row">Copy</div><div class="m-row">Add to Reading List</div><div class="m-row">Add Bookmark</div>
+         <div class="m-row hl"><b>Add to Home Screen</b>${PLUS_SVG}</div></div>`,
+    () => `<div class="m-nav"><span class="c">Cancel</span><span>Add to Home Screen</span><span class="a hl">Add</span></div>
+         <div class="m-app"><img src="${ICON}" alt=""><div>Sandhyā<small>${location.host}</small></div></div>
+         ${newSafari ? '<div class="m-toggle hl">Open as Web App<span class="m-switch"></span></div>' : ''}`,
+    () => `<div class="m-home">${Array.from({ length: 6 }, () => '<div><i></i>&nbsp;</div>').join('')}
+         <div><img class="hl" src="${ICON}" alt="">Sandhyā</div><div><i></i>&nbsp;</div></div>`,
+  ];
+  const texts = () => [newSafari ? 'inst1New' : 'inst1Old', 'inst2', newSafari ? 'inst3New' : 'inst3Old', 'inst4'];
+
+  function renderInstall() {
+    const n = mocks.length;
+    const ptr = $('instPointer');
+    if (instDone) {
+      $('instCard').innerHTML = `<div class="inst-done"><div class="tick">✓</div><p>${t('instAllSet')}</p></div>
+        <div class="inst-nav" style="grid-template-columns:1fr"><button class="btn ghost" id="instAgain">${t('instBack')}</button></div>`;
+      $('instAgain').onclick = () => { instDone = false; restoreCard(); renderInstall(); };
+      ptr.toggleAttribute('hidden', true);
+      return;
+    }
+    $('instStep').textContent = t('instStep', { n: instStep + 1, total: n });
+    $('instMock').innerHTML = mocks[instStep]();
+    $('instText').innerHTML = t(texts()[instStep]);
+    $('instDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i === instStep ? 'on' : ''}"></i>`).join('');
+    $('instBack').textContent = t('instBack');
+    $('instBack').style.visibility = instStep ? '' : 'hidden';
+    $('instNext').textContent = t(instStep === n - 1 ? 'instDone' : 'instNext');
+    // On iPhone Safari the button is in the bottom bar: point at it.
+    ptr.toggleAttribute('hidden', !(instStep === 0 && isSafari && !isIPad));
+    ptr.setAttribute('class', newSafari ? 'right' : 'center');
+  }
+  const cardHTML = $('instCard').innerHTML;
+  function restoreCard() { $('instCard').innerHTML = cardHTML; wireInstall(); }
+  function go(d) {
+    const n = mocks.length;
+    if (instStep + d >= n) { instDone = true; }
+    else instStep = Math.max(0, instStep + d);
+    renderInstall();
+  }
+  function wireInstall() {
+    $('instNext').onclick = () => go(1);
+    $('instBack').onclick = () => go(-1);
+    const m = $('instMock');
+    let x0 = null;
+    m.ontouchstart = (e) => { x0 = e.touches[0].clientX; };
+    m.ontouchend = (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+    };
+  }
+  wireInstall();
+
+  function showInstall(open) {
+    $('installView').hidden = !open;
+    $('home').hidden = open;
+    $('settingsView').hidden = true;
+    if (open) { instStep = 0; instDone = false; restoreCard(); renderInstall(); window.scrollTo(0, 0); }
+    else $('instPointer').toggleAttribute('hidden', true);
+  }
+  $('instSkip').onclick = () => {
+    save(INST_KEY, '1');
+    showInstall(false);
+    if (location.hash) history.replaceState(null, '', location.pathname);
+  };
+  $('showInstall').onclick = () => showInstall(true);
+
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   applyStatic();
   renderFmt();
   renderPushStatus();
+  if (isIOS && !isStandalone() && !load(INST_KEY)) showInstall(true);
   if (loc) {
     start();
     locate(true); // fresh fix on every open; the saved one shows meanwhile

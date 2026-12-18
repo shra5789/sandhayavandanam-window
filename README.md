@@ -50,6 +50,8 @@ npm run deploy
 
 ## Install on iPhone
 
+Opening the link in Safari shows a short step-by-step guide (with pictures for both the newer ••• menu and the older Share button). It never appears once the app is opened from the Home Screen.
+
 1. Open the workers.dev URL in **Safari**. Tap **Share**, then **Add to Home Screen**.
 2. Open **Sandhyā** from the Home Screen and allow location access.
 3. Tap **Turn on notifications**, then **Allow**. Then tap **Send a test notification**.
