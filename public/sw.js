@@ -1,6 +1,7 @@
 const CACHE = 'sandhya-v16';
 const ASSETS = ['./', 'index.html', 'app.js', 'i18n.js', 'sun.js', 'schedule.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon-maskable-512.png', 'icons/badge-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -33,7 +34,8 @@ self.addEventListener('push', (e) => {
   let d = { title: 'Sandhyāvandanam', body: '' };
   try { if (e.data) d = e.data.json(); } catch { if (e.data) d.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(d.title, {
-    body: d.body, tag: d.tag, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+    // Android draws the badge in the status bar from its alpha channel only, so it is a white silhouette.
+    body: d.body, tag: d.tag, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png',
   }));
 });
 

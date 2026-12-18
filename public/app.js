@@ -14,16 +14,31 @@
   let lang = load(LANG_KEY);
   if (!I18N.LANGS.some((l) => l.code === lang)) lang = I18N.detect(navigator.languages);
   const t = (key, vars) => I18N.t(lang, key, vars);
+
+  // ---------- platform ----------
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isAndroid = !isIOS && /Android/.test(ua);
+  // Plain Chrome: the guide's mock-ups and "⋮ at the top right" only fit Chrome.
+  const isChrome = isAndroid && /Chrome\//.test(ua) && !/SamsungBrowser|Firefox|EdgA|OPR|YaBrowser|UCBrowser|; wv\)/.test(ua);
+  // On Android some texts point at Chrome's settings instead of the iPhone's.
+  const ANDROID_KEYS = {
+    pushUnsupported: 'aPushUnsupported', pushInstall: 'aPushUnsupported', pushDenied: 'aPushDenied',
+    autoNote: 'aAutoNote', locDenied: 'aLocDenied', calNote: 'aCalNote',
+    instTitle: 'aInstTitle', instIntro: 'aInstIntro', instSkip: 'aInstSkip', instAllSet: 'aInstAllSet',
+  };
+  const tp = (key, vars) => t(isAndroid && ANDROID_KEYS[key] || key, vars);
   const nameOf = (x) => I18N.sandhyaName(lang, x.key);
   const ruleOf = (x) => I18N.rule(lang, x.key);
 
   function applyStatic() {
     document.documentElement.lang = lang;
     document.body.dataset.lang = lang;
+    document.body.classList.toggle('android', isAndroid);
     document.title = I18N.brand(lang);
     $('openSettings').setAttribute('aria-label', t('settings'));
     $('brand').textContent = I18N.brand(lang);
-    for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
+    for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = tp(el.dataset.i18n);
     const langBtns = I18N.LANGS.map((l) =>
       `<button data-v="${l.code}" lang="${l.code}" class="${l.code === lang ? 'on' : ''}">${l.label}</button>`).join('');
     $('langs').innerHTML = langBtns;
@@ -123,7 +138,7 @@
         syncPush();
       },
       (err) => {
-        $('locErr').textContent = t(err.code === 1 ? 'locDenied' : 'locFail');
+        $('locErr').textContent = tp(err.code === 1 ? 'locDenied' : 'locFail');
         if (loc) renderLoc(); else showNeedLoc();
       },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 2 * 60 * 1000 }
@@ -196,8 +211,6 @@
   }
 
   // ---------- push notifications (sent by the server, arrive even when the app is closed) ----------
-  const ua = navigator.userAgent;
-  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const isIPad = isIOS && !/iPhone|iPod/.test(ua);
   const isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
   // Safari 26 moved Share behind the ••• button and added "Open as Web App".
@@ -278,15 +291,15 @@
     const btn = $('push'), el = $('pushStatus');
     $('test').hidden = true;
     btn.textContent = t('turnOn'); btn.classList.remove('ghost');
-    $('showInstall').hidden = !(isIOS && !isStandalone());
+    renderInstallEntry();
     if (!pushSupported()) {
       btn.disabled = true;
-      el.innerHTML = t(isStandalone() ? 'pushUnsupported' : 'pushInstall');
+      el.innerHTML = tp(isStandalone() ? 'pushUnsupported' : 'pushInstall');
       return;
     }
     if (Notification.permission === 'denied') {
       btn.disabled = true;
-      el.textContent = t('pushDenied');
+      el.textContent = tp('pushDenied');
       return;
     }
     const sub = Notification.permission === 'granted' && await currentSub();
@@ -374,7 +387,7 @@
 
   function renderCalStatus() {
     const c = load(CAL_KEY), el = $('calStatus');
-    if (!c) { el.textContent = t('calNote'); return; }
+    if (!c) { el.textContent = tp('calNote'); return; }
     const daysLeft = (c.until - Date.now()) / 864e5;
     const until = I18N.date(new Date(c.until), lang, { month: 'short', day: 'numeric' });
     if (loc && distKm(c, loc) > 50) el.innerHTML = `<b>${t('calMoved')}</b>`;
@@ -424,14 +437,14 @@
   });
 
 
-  // ---------- install guide: shown in Safari until the app is opened from the Home Screen ----------
+  // ---------- install guide: iPhone (Safari) and Android (Chrome) each get their own steps ----------
   const INST_KEY = 'sandhya.installSkip';
   const ICON = 'icons/apple-touch-icon.png';
   const SHARE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg>';
   const PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
   const host = location.host.split('.')[0] || 'sandhya';
   let instStep = 0, instDone = false;
-  const mocks = [
+  const iosMocks = [
     () => safari27
       ? `<div class="page"></div>
          <div class="m-menu left"><div class="hl">Share ${SHARE_SVG}</div><div>Copy</div><div>Add Bookmark</div></div>
@@ -451,14 +464,32 @@
     () => `<div class="m-home">${Array.from({ length: 6 }, () => '<div><i></i>&nbsp;</div>').join('')}
          <div><img class="hl" src="${ICON}" alt="">Sandhyā</div><div><i></i>&nbsp;</div></div>`,
   ];
-  const texts = () => [safari27 ? 'instS1Ios27' : newSafari ? 'instS1New' : 'instS1Old', 'instS2', newSafari ? 'instS3New' : 'instS3Old', 'instS4'];
+  // Android: Chrome's ⋮ menu at the top right, its install dialog, then the home screen.
+  const AICON = 'icons/icon-192.png';
+  const androidMocks = [
+    () => `<div class="page"></div>
+         <div class="a-top"><div class="a-addr">${host}…</div><span class="a-ic">⧉</span><span class="a-ic hl">⋮</span></div>`,
+    () => `<div class="page"></div>
+         <div class="a-top"><div class="a-addr">${host}…</div><span class="a-ic">⧉</span><span class="a-ic">⋮</span></div>
+         <div class="a-menu"><div>New tab</div><div>History</div><div class="hl"><b>Add to home screen</b></div><div>Settings</div></div>`,
+    () => `<div class="page"></div><div class="a-scrim"></div>
+         <div class="a-dialog"><div class="a-dt">Install app</div>
+         <div class="a-app"><img src="${AICON}" alt=""><div>Sandhyā<small>${location.host}</small></div></div>
+         <div class="a-btns"><span>Cancel</span><span class="a-primary hl">Install</span></div></div>`,
+    () => `<div class="m-home a-home">${Array.from({ length: 6 }, () => '<div><i></i>&nbsp;</div>').join('')}
+         <div><img class="hl" src="${AICON}" alt="">Sandhyā</div><div><i></i>&nbsp;</div></div>`,
+  ];
+  const mocks = isAndroid ? androidMocks : iosMocks;
+  const texts = () => isAndroid
+    ? [isChrome ? 'aInstS1' : 'aInstS1Other', isChrome ? 'aInstS2' : 'aInstS2Other', 'aInstS3', 'aInstS4']
+    : [safari27 ? 'instS1Ios27' : newSafari ? 'instS1New' : 'instS1Old', 'instS2', newSafari ? 'instS3New' : 'instS3Old', 'instS4'];
 
   function renderInstall() {
     const n = mocks.length;
     const ptr = $('instPointer');
     $('instList').innerHTML = texts().map((k, i) => `<li data-i="${i}" class="${!instDone && i === instStep ? 'on' : ''}"><span>${t(k)}</span></li>`).join('');
     if (instDone) {
-      $('instCard').innerHTML = `<div class="inst-done"><div class="tick">✓</div><p>${t('instAllSet')}</p></div>
+      $('instCard').innerHTML = `<div class="inst-done"><div class="tick">✓</div><p>${tp('instAllSet')}</p></div>
         <div class="inst-nav" style="grid-template-columns:1fr"><button class="btn ghost" id="instAgain">${t('instBack')}</button></div>`;
       $('instAgain').onclick = () => { instDone = false; restoreCard(); renderInstall(); };
       ptr.toggleAttribute('hidden', true);
@@ -470,6 +501,13 @@
     $('instBack').textContent = t('instBack');
     $('instBack').style.visibility = instStep ? '' : 'hidden';
     $('instNext').textContent = t(instStep === n - 1 ? 'instDone' : 'instNext');
+    if (isAndroid) {
+      // Chrome's ⋮ sits above the page at the top right: point up at it.
+      ptr.toggleAttribute('hidden', !(instStep === 0 && isChrome));
+      ptr.setAttribute('class', 'top');
+      $('instNow').hidden = !bip;
+      return;
+    }
     // On iPhone Safari the button is in the bottom bar: point at it.
     ptr.toggleAttribute('hidden', !(instStep === 0 && isSafari && !isIPad));
     ptr.setAttribute('class', safari27 ? 'menu27' : newSafari ? 'right' : 'center');
@@ -512,14 +550,46 @@
   $('instSkip').onclick = () => {
     save(INST_KEY, '1');
     showInstall(false);
+    renderInstallEntry();
     if (location.hash) history.replaceState(null, '', location.pathname);
   };
-  $('showInstall').onclick = () => showInstall(true);
+
+  // Android: Chrome offers its own install dialog (beforeinstallprompt). We hold on
+  // to it and show it from our banner and buttons; otherwise the guide explains the menu.
+  let bip = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    if (!isAndroid) return;
+    e.preventDefault(); bip = e; renderInstallEntry();
+  });
+  window.addEventListener('appinstalled', () => {
+    bip = null; save(INST_KEY, '1'); renderInstallEntry();
+    if (!$('installView').hidden) { instDone = true; renderInstall(); }
+  });
+  async function androidInstall() {
+    if (!bip) { showInstall(true); return; }
+    const e = bip; bip = null;
+    try { await e.prompt(); await e.userChoice; } catch { showInstall(true); }
+    renderInstallEntry();
+  }
+
+  // Settings button (both platforms) and the home-screen banner (Android only).
+  function renderInstallEntry() {
+    const out = isStandalone();
+    $('showInstall').hidden = !((isIOS || isAndroid) && !out);
+    $('instBanner').hidden = !(isAndroid && !out && !load(INST_KEY));
+    if (!$('installView').hidden && isAndroid) $('instNow').hidden = !bip;
+  }
+  $('showInstall').onclick = () => (isAndroid ? androidInstall() : showInstall(true));
+  $('instBannerGo').onclick = androidInstall;
+  $('instBannerX').onclick = () => { save(INST_KEY, '1'); renderInstallEntry(); };
+  $('instNow').onclick = androidInstall;
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   applyStatic();
   renderFmt();
   renderPushStatus();
+  // iPhone needs the Home Screen for notifications, so the guide opens by itself there.
+  // On Android notifications work in Chrome too, so a small banner offers the install instead.
   if (isIOS && !isStandalone() && !load(INST_KEY)) showInstall(true);
   if (loc) {
     start();
