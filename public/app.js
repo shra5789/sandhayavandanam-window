@@ -80,7 +80,7 @@
 
   const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const placeFor = (l) => `m:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // m: US city-limits, then postal city
+  const placeFor = (l) => `w:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // w: city limits everywhere, then US postal city
 
   function renderLoc(text) {
     const el = $('loc');
@@ -89,6 +89,8 @@
   }
 
   // City name for the coordinates used in the calculations (looked up once per location).
+  // Administrative areas that aren't places people would name as where they are.
+  const NOT_A_CITY = /electoral area|regional district|unorganized|unincorporated|\bregion$/i;
   async function lookupPlace() {
     if (!loc || (loc.place && loc.placeKey === placeFor(loc))) return;
     const { lat, lng } = loc;
@@ -96,16 +98,15 @@
       async () => {
         const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
         const j = await r.json();
-        if (j.countryCode === 'US') {
-          // 1. Inside an incorporated city: its name, from OpenStreetMap's city
-          //    boundaries (BigDataCloud's are often off near city edges).
-          try {
-            const r2 = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
-            const a = (await r2.json()).address || {};
-            const muni = a.city || a.town || a.village;
-            if (muni) return muni;
-          } catch { /* fall through to the ZIP code */ }
-        }
+        // 1. The city/town whose limits the point is inside, from OpenStreetMap
+        //    (BigDataCloud's boundaries are often off near city edges, and in some
+        //    places its `city` is a region, e.g. "Metro Vancouver Regional District").
+        try {
+          const r2 = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
+          const a = (await r2.json()).address || {};
+          const muni = a.city || a.town || a.village;
+          if (muni && !NOT_A_CITY.test(muni)) return muni;
+        } catch { /* fall through */ }
         // 2. Unincorporated US areas: the postal city of the ZIP code (e.g. "Cypress"),
         //    since BigDataCloud's `city` there is a census division such as "Northwest Harris".
         if (j.countryCode === 'US' && /^\d{5}$/.test(j.postcode || '')) {
@@ -113,9 +114,11 @@
             const z = await (await fetch(`https://api.zippopotam.us/us/${j.postcode}`)).json();
             const name = z.places && z.places[0] && z.places[0]['place name'];
             if (name) return name;
-          } catch { /* fall back to the city below */ }
+          } catch { /* fall back below */ }
         }
-        return j.city || j.locality || j.principalSubdivision;
+        // 3. BigDataCloud, skipping region names in favour of the locality.
+        const city = j.city && !NOT_A_CITY.test(j.city) ? j.city : '';
+        return city || j.locality || j.city || j.principalSubdivision;
       },
       async () => {
         const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
