@@ -189,12 +189,14 @@
     if (st.active) {
       // A bright, pulsing "now" badge so it's obvious the window is open.
       const kala = t('uttamaNow').split(' · ')[0];
-      $('eyebrow').innerHTML = `<span class="live"><i></i>${t('now')}</span><span class="kala">${kala}</span>`;
+      const html = `<span class="live"><i></i>${t('now')}</span><span class="kala">${kala}</span>`;
+      // Only rewrite when it changes: replacing it every second restarts the pulse.
+      if ($('eyebrow').dataset.html !== html) { $('eyebrow').innerHTML = html; $('eyebrow').dataset.html = html; }
       $('count').innerHTML = countdown(hero.end - now) + `<small>${t('left')}</small>`;
       $('window').innerHTML = t('offerBefore', { t: fmt(hero.end) });
     } else {
       const sameDay = hero.start.toDateString() === now.toDateString();
-      $('eyebrow').textContent = t(sameDay ? 'next' : 'nextTomorrow');
+      $('eyebrow').textContent = t(sameDay ? 'next' : 'nextTomorrow'); delete $('eyebrow').dataset.html;
       $('count').innerHTML = countdown(hero.start - now);
       $('window').innerHTML = t('uttamaRange', { range: `${fmt(hero.start)} – ${fmt(hero.end)}` });
     }

@@ -54,16 +54,18 @@
   .hero { text-align: center; padding: 2.25rem 0 1.5rem; }
   .eyebrow { font-size: .7rem; text-transform: uppercase; letter-spacing: .22em; color: var(--muted); }
   .eyebrow:has(.live) { display: flex; align-items: center; justify-content: center; gap: .65rem; flex-wrap: wrap; }
-  .live { display: inline-flex; align-items: center; gap: .45rem; padding: .38rem .85rem .38rem .7rem; border-radius: 2rem;
+  /* Pulse uses only transform/opacity so the phone's GPU animates it smoothly. */
+  .live { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: .45rem; padding: .38rem .85rem .38rem .7rem; border-radius: 2rem;
     background: var(--glow); color: #1a1222; font-weight: 700; font-size: .8rem; letter-spacing: .18em;
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow) 60%, transparent), 0 4px 18px color-mix(in srgb, var(--glow) 45%, transparent);
-    animation: liveRing 2s ease-out infinite; }
-  .live i { width: .5rem; height: .5rem; border-radius: 50%; background: #1a1222; animation: liveDot 1s ease-in-out infinite alternate; }
+    box-shadow: 0 4px 18px color-mix(in srgb, var(--glow) 45%, transparent); }
+  .live::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--glow); z-index: -1;
+    will-change: transform, opacity; animation: liveRing 2s cubic-bezier(.2,.6,.4,1) infinite; }
+  .live i { width: .5rem; height: .5rem; border-radius: 50%; background: #1a1222; will-change: opacity;
+    animation: liveDot 1s ease-in-out infinite alternate; }
   .eyebrow .kala { color: var(--ink); opacity: .8; }
-  @keyframes liveRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow) 55%, transparent), 0 4px 18px color-mix(in srgb, var(--glow) 45%, transparent); }
-    100% { box-shadow: 0 0 0 .7rem transparent, 0 4px 18px color-mix(in srgb, var(--glow) 45%, transparent); } }
-  @keyframes liveDot { to { opacity: .25; } }
-  @media (prefers-reduced-motion: reduce) { .live, .live i { animation: none; } }
+  @keyframes liveRing { from { transform: scale(1); opacity: .55; } to { transform: scale(1.35, 1.7); opacity: 0; } }
+  @keyframes liveDot { from { opacity: 1; } to { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .live::after, .live i { animation: none; } .live::after { opacity: 0; } }
   .hero h1 { font-family: var(--serif); font-weight: 500; font-size: 2.6rem; line-height: 1.1; margin: .55rem 0 1.1rem; }
   .count {
     font-family: var(--sans); font-weight: 300; font-size: clamp(3.4rem, 17vw, 4.6rem);
