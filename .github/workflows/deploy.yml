@@ -3,6 +3,10 @@ name: Deploy to Cloudflare
 on:
   push:
     branches: [main]
+    # The watch app doesn't change the website.
+    paths-ignore:
+      - 'wear/**'
+      - '.github/workflows/wear.yml'
   workflow_dispatch:
 
 jobs:

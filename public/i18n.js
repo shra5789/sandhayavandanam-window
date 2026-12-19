@@ -212,6 +212,12 @@
       aAutoNote: "Auto follows your language’s usual clock — browsers can’t read Android’s 24-hour switch. If it looks wrong, choose 12-hour or 24-hour.",
       aLocDenied: "Location permission was denied. Allow it in Chrome: ⋮ → Settings → Site settings → Location, and check that Location is on in Android’s quick settings.",
       aCalNote: "An offline backup: a file of 60 days of events with the same alerts. Google Calendar on Android can’t open it — import it at calendar.google.com (Settings → Import & export), or open it in another calendar app.",
+      // Galaxy Watch / Wear OS app only (wear/).
+      wExact: "Allow exact alarms",
+      wExactNote: "Without this, reminders may arrive a few minutes late.",
+      wNotifDenied: "Notifications are off for Sandhyā. Turn them on in the watch’s Settings → Notifications.",
+      wDoubleNote: "If your phone’s reminders also reach this watch, turn off Sandhyā (or Chrome) in Galaxy Wearable → Notifications, so each reminder buzzes once.",
+      wAutoNote: "Auto follows the watch’s 24-hour setting.",
     },
     sa: {
       now: 'इदानीम्', settings: 'विन्यासाः', next: 'अनन्तरम्', nextTomorrow: 'अनन्तरम् · श्वः', uttamaNow: 'उत्तमकालः · इदानीम्', left: 'अवशिष्टम्',
@@ -279,6 +285,12 @@
       aAutoNote: "“स्वतः” भाषायाः सामान्यं समयप्रारूपम् अनुसरति — Android-इत्यस्य 24-होरा-विन्यासं जालदर्शकाः पठितुं न शक्नुवन्ति। अशुद्धं दृश्यते चेत् 12-होरा 24-होरा वा चिनु।",
       aLocDenied: "स्थानानुमतिः निषिद्धा। Chrome-मध्ये ⋮ → Settings → Site settings → Location इत्यत्र अनुमन्यस्व; Android-मध्ये Location सक्रियम् अस्ति इति अपि परीक्षस्व।",
       aCalNote: "अन्तर्जालं विना अपि: 60 दिनानां घटनानां सञ्चिका, ताभिः एव सूचनाभिः सह। Android-मध्ये Google Calendar इमाम् उद्घाटयितुं न शक्नोति — calendar.google.com-इत्यत्र (Settings → Import & export) आनय, अन्येन वा दिनदर्शिकानुप्रयोगेण उद्घाटय।",
+      // Galaxy Watch / Wear OS app only (wear/).
+      wExact: "सूक्ष्मसमयस्मारणानि अनुमन्यस्व",
+      wExactNote: "अनेन विना स्मारणानि कतिपयनिमेषैः विलम्बेन आगन्तुं शक्नुवन्ति।",
+      wNotifDenied: "Sandhyā-इत्यस्य सूचनाः निरुद्धाः। हस्तघटिकायाः Settings → Notifications इत्यत्र आरभस्व।",
+      wDoubleNote: "दूरवाण्याः स्मारणानि अपि अस्यां हस्तघटिकायाम् आगच्छन्ति चेत्, Galaxy Wearable → Notifications इत्यत्र Sandhyā (वा Chrome) विरमय, येन प्रत्येकं स्मारणम् एकवारम् एव कम्पते।",
+      wAutoNote: "“स्वतः” हस्तघटिकायाः 24-होरा-विन्यासम् अनुसरति।",
     },
     ta: {
       now: 'இப்போது', settings: 'அமைப்புகள்', next: 'அடுத்தது', nextTomorrow: 'அடுத்தது · நாளை', uttamaNow: '[[uttama kālam]] · இப்போது', left: 'மீதம்',
@@ -349,6 +361,12 @@
       aAutoNote: "“தானியங்கி” உங்கள் மொழியின் வழக்கமான நேர முறையைப் பின்பற்றும் — Android-இன் 24-மணி அமைப்பை உலாவிகளால் படிக்க முடியாது. தவறாகத் தெரிந்தால் 12-மணி அல்லது 24-மணியைத் தேர்ந்தெடுக்கவும்.",
       aLocDenied: "இருப்பிட அனுமதி மறுக்கப்பட்டது. Chrome-இல் அனுமதிக்கவும்: ⋮ → Settings → Site settings → Location; Android-இல் Location இயக்கத்தில் உள்ளதா எனவும் பார்க்கவும்.",
       aCalNote: "இணையம் இல்லாமலும்: அதே எச்சரிக்கைகளுடன் 60 நாட்களுக்கான நிகழ்வுகளின் கோப்பு. Android-இல் Google Calendar இதைத் திறக்காது — calendar.google.com-இல் (Settings → Import & export) இறக்குமதி செய்யவும், அல்லது வேறு நாட்காட்டிச் செயலியில் திறக்கவும்.",
+      // Galaxy Watch / Wear OS app only (wear/).
+      wExact: "துல்லிய அலாரங்களை அனுமதிக்கவும்",
+      wExactNote: "இது இல்லாவிட்டால் நினைவூட்டல்கள் சில நிமிடங்கள் தாமதமாக வரலாம்.",
+      wNotifDenied: "Sandhyā-வுக்கான அறிவிப்புகள் அணைக்கப்பட்டுள்ளன. கடிகாரத்தின் Settings → Notifications-இல் இயக்கவும்.",
+      wDoubleNote: "தொலைபேசியின் நினைவூட்டல்களும் இந்தக் கடிகாரத்தில் வந்தால், Galaxy Wearable → Notifications-இல் Sandhyā (அல்லது Chrome)-ஐ அணைக்கவும்; அப்போது ஒவ்வொரு நினைவூட்டலும் ஒருமுறை மட்டுமே அதிரும்.",
+      wAutoNote: "“தானியங்கி” கடிகாரத்தின் 24-மணி அமைப்பைப் பின்பற்றும்.",
     },
     te: {
       now: 'ఇప్పుడు', settings: 'సెట్టింగ్‌లు', next: 'తదుపరి', nextTomorrow: 'తదుపరి · రేపు', uttamaNow: 'ఉత్తమ కాలం · ఇప్పుడు', left: 'మిగిలి ఉంది',
@@ -418,6 +436,12 @@
       aAutoNote: "“ఆటో” మీ భాషలోని సాధారణ సమయ విధానాన్ని అనుసరిస్తుంది — Android 24-గంటల సెట్టింగ్‌ను బ్రౌజర్లు చదవలేవు. తప్పుగా కనిపిస్తే 12-గంటలు లేదా 24-గంటలు ఎంచుకోండి.",
       aLocDenied: "స్థాన అనుమతి నిరాకరించబడింది. Chrome లో అనుమతించండి: ⋮ → Settings → Site settings → Location; Android లో Location ఆన్‌లో ఉందో కూడా చూడండి.",
       aCalNote: "ఆఫ్‌లైన్ ప్రత్యామ్నాయం: అవే అలర్ట్‌లతో 60 రోజుల ఈవెంట్ల ఫైల్. Android లో Google Calendar దీన్ని తెరవదు — calendar.google.com లో (Settings → Import & export) ఇంపోర్ట్ చేయండి, లేదా వేరే క్యాలెండర్ యాప్‌లో తెరవండి.",
+      // Galaxy Watch / Wear OS app only (wear/).
+      wExact: "ఖచ్చితమైన అలారాలను అనుమతించండి",
+      wExactNote: "ఇది లేకపోతే రిమైండర్లు కొన్ని నిమిషాలు ఆలస్యంగా రావచ్చు.",
+      wNotifDenied: "Sandhyā కు నోటిఫికేషన్లు ఆఫ్‌లో ఉన్నాయి. వాచ్ Settings → Notifications లో ఆన్ చేయండి.",
+      wDoubleNote: "ఫోన్ రిమైండర్లు కూడా ఈ వాచ్‌కు వస్తే, Galaxy Wearable → Notifications లో Sandhyā (లేదా Chrome) ఆఫ్ చేయండి; అప్పుడు ప్రతి రిమైండర్ ఒక్కసారే వైబ్రేట్ అవుతుంది.",
+      wAutoNote: "“ఆటో” వాచ్ 24-గంటల సెట్టింగ్‌ను అనుసరిస్తుంది.",
     },
     kn: {
       now: 'ಈಗ', settings: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು', next: 'ಮುಂದಿನದು', nextTomorrow: 'ಮುಂದಿನದು · ನಾಳೆ', uttamaNow: 'ಉತ್ತಮ ಕಾಲ · ಈಗ', left: 'ಬಾಕಿ',
@@ -487,6 +511,12 @@
       aAutoNote: "“ಸ್ವಯಂ” ನಿಮ್ಮ ಭಾಷೆಯ ಸಾಮಾನ್ಯ ಸಮಯ ಪದ್ಧತಿಯನ್ನು ಅನುಸರಿಸುತ್ತದೆ — Android ನ 24-ಗಂಟೆ ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ಬ್ರೌಸರ್‌ಗಳು ಓದಲಾರವು. ತಪ್ಪಾಗಿ ಕಂಡರೆ 12-ಗಂಟೆ ಅಥವಾ 24-ಗಂಟೆ ಆಯ್ಕೆಮಾಡಿ.",
       aLocDenied: "ಸ್ಥಳ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. Chrome ನಲ್ಲಿ ಅನುಮತಿಸಿ: ⋮ → Settings → Site settings → Location; Android ನಲ್ಲಿ Location ಆನ್ ಇದೆಯೇ ಎಂದೂ ನೋಡಿ.",
       aCalNote: "ಆಫ್‌ಲೈನ್ ಪರ್ಯಾಯ: ಅದೇ ಎಚ್ಚರಿಕೆಗಳೊಂದಿಗೆ 60 ದಿನಗಳ ಘಟನೆಗಳ ಫೈಲ್. Android ನಲ್ಲಿ Google Calendar ಇದನ್ನು ತೆರೆಯುವುದಿಲ್ಲ — calendar.google.com ನಲ್ಲಿ (Settings → Import & export) ಆಮದು ಮಾಡಿ, ಅಥವಾ ಬೇರೆ ಕ್ಯಾಲೆಂಡರ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ.",
+      // Galaxy Watch / Wear OS app only (wear/).
+      wExact: "ನಿಖರ ಅಲಾರಂಗಳನ್ನು ಅನುಮತಿಸಿ",
+      wExactNote: "ಇದಿಲ್ಲದಿದ್ದರೆ ಜ್ಞಾಪನೆಗಳು ಕೆಲವು ನಿಮಿಷ ತಡವಾಗಿ ಬರಬಹುದು.",
+      wNotifDenied: "Sandhyā ಅಧಿಸೂಚನೆಗಳು ಆಫ್ ಆಗಿವೆ. ವಾಚ್‌ನ Settings → Notifications ನಲ್ಲಿ ಆನ್ ಮಾಡಿ.",
+      wDoubleNote: "ಫೋನ್‌ನ ಜ್ಞಾಪನೆಗಳೂ ಈ ವಾಚ್‌ಗೆ ಬಂದರೆ, Galaxy Wearable → Notifications ನಲ್ಲಿ Sandhyā (ಅಥವಾ Chrome) ಆಫ್ ಮಾಡಿ; ಆಗ ಪ್ರತಿ ಜ್ಞಾಪನೆ ಒಮ್ಮೆ ಮಾತ್ರ ಕಂಪಿಸುತ್ತದೆ.",
+      wAutoNote: "“ಸ್ವಯಂ” ವಾಚ್‌ನ 24-ಗಂಟೆ ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ಅನುಸರಿಸುತ್ತದೆ.",
     },
     ml: {
       now: 'ഇപ്പോൾ', settings: 'ക്രമീകരണങ്ങൾ', next: 'അടുത്തത്', nextTomorrow: 'അടുത്തത് · നാളെ', uttamaNow: 'ഉത്തമകാലം · ഇപ്പോൾ', left: 'ബാക്കി',
@@ -556,6 +586,12 @@
       aAutoNote: "“സ്വയമേവ” നിങ്ങളുടെ ഭാഷയിലെ സാധാരണ സമയരീതി പിന്തുടരുന്നു — Android-ന്റെ 24-മണിക്കൂർ ക്രമീകരണം ബ്രൗസറുകൾക്ക് വായിക്കാനാവില്ല. തെറ്റായി തോന്നിയാൽ 12-മണിക്കൂർ അല്ലെങ്കിൽ 24-മണിക്കൂർ തിരഞ്ഞെടുക്കുക.",
       aLocDenied: "സ്ഥല അനുമതി നിരസിച്ചു. Chrome-ൽ അനുവദിക്കുക: ⋮ → Settings → Site settings → Location; Android-ൽ Location ഓണാണോ എന്നും നോക്കുക.",
       aCalNote: "ഓഫ്‌ലൈൻ ബദൽ: അതേ അലേർട്ടുകളോടെ 60 ദിവസത്തെ ഇവന്റുകളുടെ ഫയൽ. Android-ലെ Google Calendar ഇത് തുറക്കില്ല — calendar.google.com-ൽ (Settings → Import & export) ഇംപോർട്ട് ചെയ്യുക, അല്ലെങ്കിൽ മറ്റൊരു കലണ്ടർ ആപ്പിൽ തുറക്കുക.",
+      // Galaxy Watch / Wear OS app only (wear/).
+      wExact: "കൃത്യമായ അലാറങ്ങൾ അനുവദിക്കുക",
+      wExactNote: "ഇതില്ലെങ്കിൽ ഓർമ്മപ്പെടുത്തലുകൾ ഏതാനും മിനിറ്റ് വൈകി വന്നേക്കാം.",
+      wNotifDenied: "Sandhyā-യുടെ അറിയിപ്പുകൾ ഓഫാണ്. വാച്ചിന്റെ Settings → Notifications-ൽ ഓണാക്കുക.",
+      wDoubleNote: "ഫോണിലെ ഓർമ്മപ്പെടുത്തലുകളും ഈ വാച്ചിൽ എത്തുന്നുണ്ടെങ്കിൽ, Galaxy Wearable → Notifications-ൽ Sandhyā (അല്ലെങ്കിൽ Chrome) ഓഫാക്കുക; അപ്പോൾ ഓരോ ഓർമ്മപ്പെടുത്തലും ഒരിക്കൽ മാത്രം വൈബ്രേറ്റ് ചെയ്യും.",
+      wAutoNote: "“സ്വയമേവ” വാച്ചിന്റെ 24-മണിക്കൂർ ക്രമീകരണം പിന്തുടരുന്നു.",
     },
   };
 

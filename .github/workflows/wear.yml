@@ -1,0 +1,66 @@
+name: Build watch app
+
+# Builds the Galaxy Watch / Wear OS app (wear/) and attaches the APK to the run.
+on:
+  push:
+    paths:
+      - 'wear/**'
+      - 'public/i18n.js'
+      - 'public/sun.js'
+      - 'public/schedule.js'
+      - '.github/workflows/wear.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The watch's text and the timing test data come from public/; they must match it.
+      - name: Generated files match public/
+        run: |
+          node wear/tools/gen-i18n.mjs
+          node wear/tools/gen-golden.mjs
+          git diff --exit-code -- wear/app/src/main/assets wear/core/src/test/resources
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key
+        env:
+          WEAR_KEYSTORE_B64: ${{ secrets.WEAR_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$WEAR_KEYSTORE_B64" ]; then
+            echo "$WEAR_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/wear.jks"
+            echo "WEAR_KEYSTORE_FILE=$RUNNER_TEMP/wear.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No WEAR_KEYSTORE_B64 secret, so this APK is signed with a throwaway debug key and cannot update an installed copy."
+          fi
+
+      - name: Test and build
+        working-directory: wear
+        env:
+          WEAR_KEYSTORE_PASSWORD: ${{ secrets.WEAR_KEYSTORE_PASSWORD }}
+          WEAR_KEY_ALIAS: ${{ secrets.WEAR_KEY_ALIAS }}
+        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandhya-watch-apk
+          path: wear/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-screenshots
+          path: wear/app/build/outputs/roborazzi/

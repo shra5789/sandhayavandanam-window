@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's name is the same in every language, as on the web app's Home Screen icon. -->
+    <string name="app_name">Sandhyā</string>
+    <string name="complication_label">Sandhyā countdown</string>
+</resources>
