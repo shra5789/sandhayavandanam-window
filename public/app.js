@@ -80,7 +80,7 @@
 
   const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 3.7a1.1 1.1 0 0 0-1.2-.24L4.2 9.8a1.1 1.1 0 0 0 .14 2.08l6.5 1.25 1.25 6.5a1.1 1.1 0 0 0 2.08.14l6.34-14.9a1.1 1.1 0 0 0-.21-1.17z"/></svg>';
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const placeFor = (l) => `c:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // c: city-first names
+  const placeFor = (l) => `w2:${l.lat.toFixed(2)},${l.lng.toFixed(2)}`; // w: city limits everywhere, then US postal city
 
   function renderLoc(text) {
     const el = $('loc');
@@ -89,6 +89,8 @@
   }
 
   // City name for the coordinates used in the calculations (looked up once per location).
+  // Administrative areas that aren't places people would name as where they are.
+  const NOT_A_CITY = /electoral area|regional district|unorganized|unincorporated|\bregion$/i;
   async function lookupPlace() {
     if (!loc || (loc.place && loc.placeKey === placeFor(loc))) return;
     const { lat, lng } = loc;
@@ -96,7 +98,31 @@
       async () => {
         const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
         const j = await r.json();
-        return j.city || j.locality || j.principalSubdivision;
+        // 1. The city/town whose limits the point is inside, from OpenStreetMap
+        //    (BigDataCloud's boundaries are often off near city edges, and in some
+        //    places its `city` is a region, e.g. "Metro Vancouver Regional District").
+        try {
+          const r2 = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
+          const a = (await r2.json()).address || {};
+          // Peru: a city like Lima is a province of district municipalities
+          // (La Victoria, Miraflores…); people name the city, so show "Lima".
+          const prov = a.country_code === 'pe' && /^Province of (.+)$/.exec(a.region || '');
+          if (prov) return prov[1];
+          const muni = a.city || a.town || a.village;
+          if (muni && !NOT_A_CITY.test(muni)) return muni;
+        } catch { /* fall through */ }
+        // 2. Unincorporated US areas: the postal city of the ZIP code (e.g. "Cypress"),
+        //    since BigDataCloud's `city` there is a census division such as "Northwest Harris".
+        if (j.countryCode === 'US' && /^\d{5}$/.test(j.postcode || '')) {
+          try {
+            const z = await (await fetch(`https://api.zippopotam.us/us/${j.postcode}`)).json();
+            const name = z.places && z.places[0] && z.places[0]['place name'];
+            if (name) return name;
+          } catch { /* fall back below */ }
+        }
+        // 3. BigDataCloud, skipping region names in favour of the locality.
+        const city = j.city && !NOT_A_CITY.test(j.city) ? j.city : '';
+        return city || j.locality || j.city || j.principalSubdivision;
       },
       async () => {
         const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lng}`);
@@ -161,12 +187,16 @@
     document.body.dataset.phase = hero.key;
 
     if (st.active) {
-      $('eyebrow').textContent = t('uttamaNow');
+      // A bright, pulsing "now" badge so it's obvious the window is open.
+      const kala = t('uttamaNow').split(' · ')[0];
+      const html = `<span class="live"><i></i>${t('now')}</span><span class="kala">${kala}</span>`;
+      // Only rewrite when it changes: replacing it every second restarts the pulse.
+      if ($('eyebrow').dataset.html !== html) { $('eyebrow').innerHTML = html; $('eyebrow').dataset.html = html; }
       $('count').innerHTML = countdown(hero.end - now) + `<small>${t('left')}</small>`;
       $('window').innerHTML = t('offerBefore', { t: fmt(hero.end) });
     } else {
       const sameDay = hero.start.toDateString() === now.toDateString();
-      $('eyebrow').textContent = t(sameDay ? 'next' : 'nextTomorrow');
+      $('eyebrow').textContent = t(sameDay ? 'next' : 'nextTomorrow'); delete $('eyebrow').dataset.html;
       $('count').innerHTML = countdown(hero.start - now);
       $('window').innerHTML = t('uttamaRange', { range: `${fmt(hero.start)} – ${fmt(hero.end)}` });
     }
