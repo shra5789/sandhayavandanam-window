@@ -522,10 +522,24 @@
     () => `<div class="m-home a-home">${Array.from({ length: 6 }, () => '<div><i></i>&nbsp;</div>').join('')}
          <div><img class="hl" src="${AICON}" alt="">Sandhyā</div><div><i></i>&nbsp;</div></div>`,
   ];
-  const mocks = isAndroid ? androidMocks : iosMocks;
+  // iPad: Safari's toolbar is at the top, with Share at the right, and the share
+  // sheet opens as a popover under it rather than from the bottom.
+  const ipadBar = (hlShare) => `<div class="i-top"><span>⊞</span><span>‹</span><span>›</span>
+         <div class="i-addr">🔒 ${host}…${newSafari ? '<span class="i-more">•••</span>' : ''}</div>
+         <span class="${hlShare ? 'hl' : ''}">${SHARE_SVG}</span><span>＋</span><span>⧉</span></div>`;
+  const ipadMocks = [
+    () => `<div class="page"></div>${ipadBar(true)}`,
+    () => `<div class="page"></div>${ipadBar(false)}
+         <div class="i-pop"><div>Copy</div><div>Add Bookmark</div>
+         <div class="hl"><b>Add to Home Screen</b>${PLUS_SVG}</div></div>`,
+    iosMocks[2],
+    iosMocks[3],
+  ];
+  const mocks = isAndroid ? androidMocks : isIPad ? ipadMocks : iosMocks;
   const texts = () => isAndroid
     ? [isChrome ? 'aInstS1' : 'aInstS1Other', isChrome ? 'aInstS2' : 'aInstS2Other', 'aInstS3', 'aInstS4']
-    : [safari27 ? 'instS1Ios27' : newSafari ? 'instS1New' : 'instS1Old', 'instS2', newSafari ? 'instS3New' : 'instS3Old', 'instS4'];
+    : [isIPad ? (newSafari ? 'instS1IPadNew' : 'instS1IPad') : safari27 ? 'instS1Ios27' : newSafari ? 'instS1New' : 'instS1Old',
+      'instS2', newSafari ? 'instS3New' : 'instS3Old', 'instS4'];
 
   function renderInstall() {
     const n = mocks.length;
@@ -551,9 +565,10 @@
       $('instNow').hidden = !bip;
       return;
     }
-    // On iPhone Safari the button is in the bottom bar: point at it.
-    ptr.toggleAttribute('hidden', !(instStep === 0 && isSafari && !isIPad));
-    ptr.setAttribute('class', safari27 ? 'menu27' : newSafari ? 'right' : 'center');
+    // On iPhone Safari the button is in the bottom bar: point at it. On iPad (up to
+    // Safari 18) Share is in the top toolbar, so point up at it; newer iPad layouts vary.
+    ptr.toggleAttribute('hidden', !(instStep === 0 && isSafari && (!isIPad || !newSafari)));
+    ptr.setAttribute('class', isIPad ? 'ipad' : safari27 ? 'menu27' : newSafari ? 'right' : 'center');
   }
   const cardHTML = $('instCard').innerHTML;
   function restoreCard() { $('instCard').innerHTML = cardHTML; wireInstall(); }
