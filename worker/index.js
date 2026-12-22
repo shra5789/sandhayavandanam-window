@@ -11,6 +11,25 @@ const json = (data, status = 200) =>
 
 const STALE_MS = 10 * 60 * 1000; // never send a reminder more than 10 min late
 const SLACK_MS = 2000;
+const LOG_MAX = 10;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Send a push, retrying briefly when the push service is busy or unreachable. */
+async function deliver(subscription, payload, vapid, subject) {
+  let res;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      res = await sendPush(subscription, payload, vapid, subject);
+      if (res.ok || res.gone || (res.status < 500 && res.status !== 429)) return res;
+    } catch (e) {
+      res = { ok: false, status: 0, gone: false, text: String(e && e.message || e) };
+    }
+    if (attempt < 2) await sleep(1500 * (attempt + 1));
+  }
+  return res;
+}
+
+const logEntry = (kind, res) => ({ at: Date.now(), kind, ok: !!res.ok, status: res.status });
 
 async function subKey(endpoint) {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
@@ -44,7 +63,9 @@ export class Scheduler extends DurableObject {
 
   async subscribe(body, origin) {
     const key = await subKey(body.subscription.endpoint);
+    const prev = await this.ctx.storage.get(key);
     await this.ctx.storage.put(key, {
+      log: (prev && prev.log) || [],
       subscription: { endpoint: body.subscription.endpoint, keys: body.subscription.keys },
       lat: body.lat, lng: body.lng,
       tz: typeof body.tz === 'string' ? body.tz.slice(0, 64) : 'UTC',
@@ -67,9 +88,19 @@ export class Scheduler extends DurableObject {
     const key = await subKey(endpoint);
     const s = await this.ctx.storage.get(key);
     if (!s) return { ok: false, error: 'not subscribed' };
-    const r = await sendPush(s.subscription, JSON.stringify(testMessage(s)), await this.vapid(), await this.subject());
+    const r = await deliver(s.subscription, JSON.stringify(testMessage(s)), await this.vapid(), await this.subject());
     if (r.gone) await this.ctx.storage.delete(key);
+    else await this.ctx.storage.put(key, { ...s, log: [logEntry('test', r), ...(s.log || [])].slice(0, LOG_MAX) });
     return { ok: r.ok, status: r.status, error: r.text || undefined };
+  }
+
+  /** What the server has for one subscriber: its next reminder and recent deliveries. */
+  async status(endpoint) {
+    const s = await this.ctx.storage.get(await subKey(endpoint));
+    if (!s) return { subscribed: false };
+    const now = Date.now();
+    const next = remindersFor(s, now).find((x) => x.at > now);
+    return { subscribed: true, next: next ? next.at : null, nextMinutes: next ? next.minutes : null, log: s.log || [] };
   }
 
   /** Set the alarm for the earliest upcoming reminder across all subscribers. */
@@ -91,14 +122,17 @@ export class Scheduler extends DurableObject {
     const until = now + SLACK_MS;
     const vapid = await this.vapid(), subject = await this.subject();
     for (const [key, s] of await this.subs()) {
-      for (const r of remindersFor(s, now)) {
-        if (r.at <= from || r.at > until) continue;
-        try {
-          const res = await sendPush(s.subscription, JSON.stringify(message(r, s)), vapid, subject);
-          if (res.gone) { await this.ctx.storage.delete(key); break; }
-          if (!res.ok) console.log('push failed', res.status, res.text);
-        } catch (e) { console.log('push error', e && e.message); }
+      const due = remindersFor(s, now).filter((r) => r.at > from && r.at <= until);
+      if (!due.length) continue;
+      let log = s.log || [], gone = false;
+      for (const r of due) {
+        const res = await deliver(s.subscription, JSON.stringify(message(r, s)), vapid, subject);
+        if (res.gone) { gone = true; break; }
+        if (!res.ok) console.log('push failed', res.status, res.text);
+        log = [logEntry(r.minutes, res), ...log].slice(0, LOG_MAX);
       }
+      if (gone) await this.ctx.storage.delete(key);
+      else await this.ctx.storage.put(key, { ...s, log });
     }
     await this.ctx.storage.put('cursor', until);
     await this.schedule();
@@ -124,6 +158,9 @@ export default {
     }
     if (url.pathname === '/api/unsubscribe' && typeof body.endpoint === 'string') {
       return json(await stub.unsubscribe(body.endpoint));
+    }
+    if (url.pathname === '/api/status' && typeof body.endpoint === 'string') {
+      return json(await stub.status(body.endpoint));
     }
     if (url.pathname === '/api/test' && typeof body.endpoint === 'string') {
       return json(await stub.test(body.endpoint));

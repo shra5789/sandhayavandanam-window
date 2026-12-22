@@ -308,8 +308,29 @@
     setTimeout(() => { $('test').disabled = false; $('test').textContent = t('test'); }, 4000);
   }
 
+  // What the server has for this phone: the next reminder it will send, and the
+  // last one it sent, so a missed notification can be traced to server or phone.
+  async function renderPushLog(sub) {
+    const el = $('pushLog');
+    try {
+      const st = await api('status', { endpoint: sub.endpoint });
+      if (!st.subscribed) { el.hidden = true; syncPush(sub); return; }
+      const when = (ms) => {
+        const d = new Date(ms);
+        return d.toDateString() === new Date().toDateString() ? fmt(d) : `${I18N.date(d, lang, { weekday: 'short' })} ${fmt(d)}`;
+      };
+      const lines = [];
+      if (st.next) lines.push(esc(t('nextRem', { t: when(st.next) })));
+      const last = (st.log || []).find((e) => e.kind !== 'test');
+      if (last) lines.push(esc(last.ok ? t('lastRem', { t: when(last.at) }) : t('lastRemFail', { t: when(last.at), s: last.status || '—' })));
+      el.innerHTML = lines.join('<br>');
+      el.hidden = !lines.length;
+    } catch { el.hidden = true; }
+  }
+
   async function renderPushStatus() {
     const btn = $('push'), el = $('pushStatus');
+    $('pushLog').hidden = true;
     $('test').hidden = true;
     btn.textContent = t('turnOn'); btn.classList.remove('ghost');
     renderInstallEntry();
@@ -331,6 +352,7 @@
       btn.classList.add('ghost');
       $('test').hidden = false;
       el.textContent = t('pushOn');
+      renderPushLog(sub);
     } else {
       btn.textContent = t('turnOn');
       btn.onclick = enablePush;

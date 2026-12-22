@@ -61,3 +61,10 @@ test('notifications are written in the subscriber’s language', () => {
   assert.match(message(r, { ...base, lang: 'te' }).body, /ఉత్తమ కాలం 30 నిమిషాల్లో/);
   assert.equal(message(r, { ...base, lang: 'xx' }).title, 'Prātaḥ Sandhyā'); // unknown → English
 });
+
+test('each reminder gets its own notification tag', () => {
+  const sub = { lat: 29.97, lng: -95.69, tz: 'America/Chicago', lang: 'en' };
+  const rs = remindersFor(sub, Date.parse('2026-12-18T12:00:00Z'));
+  const tags = rs.map((r) => message(r, sub).tag);
+  assert.equal(new Set(tags).size, tags.length);
+});

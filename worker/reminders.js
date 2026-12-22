@@ -27,7 +27,9 @@ export function message(r, sub) {
     body: r.minutes
       ? I18N.t(l, 'nInMin', { m: r.minutes, range: `${f(x.start)} – ${f(x.end)}` })
       : I18N.t(l, 'nNow', { t: f(x.end) }),
-    tag: `${x.key}-${+x.start}`,
+    // One tag per reminder: iOS replaces a notification with the same tag silently
+    // (no sound or banner), so a shared tag could swallow the 15- and 0-minute ones.
+    tag: `${x.key}-${+x.start}-${r.minutes}`,
   };
 }
 
