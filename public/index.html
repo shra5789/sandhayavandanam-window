@@ -249,6 +249,18 @@
   .i-pop::before { content: ''; position: absolute; top: -.35rem; right: 2.55rem; width: .7rem; height: .7rem; background: #fff; transform: rotate(45deg); }
   .i-pop div { position: relative; display: flex; justify-content: space-between; align-items: center; padding: .42rem .55rem; border-radius: .5rem; }
   .i-pop svg { width: 1rem; height: 1rem; }
+  #instPointer.land { top: .35rem; bottom: auto; right: calc(5.4rem + env(safe-area-inset-right)); scale: 1 -1; }
+  /* Landscape: steps on the left, picture on the right, so both fit on a short screen. */
+  @media (orientation: landscape) {
+    #installView:not([hidden]) { display: grid; max-width: 54rem; grid-template-columns: 1fr 1fr; gap: 0 1.4rem; align-items: start;
+      grid-template-areas: "head card" "now card" "list card" "langs skip"; padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+    #installView .inst-head { grid-area: head; } #instNow { grid-area: now; } #instList { grid-area: list; }
+    #instCard { grid-area: card; margin-top: 0; } #instLangs { grid-area: langs; } #instSkip { grid-area: skip; align-self: center; margin: 1rem auto; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #installView .inst-head p { font-size: .74rem; margin-top: .3rem; }
+    #installView .mock { height: 8.5rem; }
+  }
   #instPointer.ipad { top: calc(.35rem + env(safe-area-inset-top)); bottom: auto; right: 5.2rem; scale: 1 -1; }
   .a-menu div { padding: .45rem .9rem; } .a-menu .hl { border-radius: .3rem; margin: 0 .25rem; padding: .45rem .65rem; }
   .a-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.45); }

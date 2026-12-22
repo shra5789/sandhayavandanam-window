@@ -524,7 +524,8 @@
   ];
   // iPad: Safari's toolbar is at the top, with Share at the right, and the share
   // sheet opens as a popover under it rather than from the bottom.
-  const ipadBar = (hlShare) => `<div class="i-top"><span>⊞</span><span>‹</span><span>›</span>
+  // iPhone in landscape uses the same top toolbar (without the sidebar button).
+  const ipadBar = (hlShare) => `<div class="i-top">${isIPad ? '<span>⊞</span>' : ''}<span>‹</span><span>›</span>
          <div class="i-addr">🔒 ${host}…${newSafari ? '<span class="i-more">•••</span>' : ''}</div>
          <span class="${hlShare ? 'hl' : ''}">${SHARE_SVG}</span><span>＋</span><span>⧉</span></div>`;
   const ipadMocks = [
@@ -535,14 +536,18 @@
     iosMocks[2],
     iosMocks[3],
   ];
-  const mocks = isAndroid ? androidMocks : isIPad ? ipadMocks : iosMocks;
+  // Safari's toolbar moves with orientation: on iPhone it's at the bottom in
+  // portrait and at the top (Share at the right) in landscape, like on iPad.
+  const landscapeQ = matchMedia('(orientation: landscape)');
+  const topBar = () => isIPad || (!isAndroid && landscapeQ.matches);
+  const getMocks = () => isAndroid ? androidMocks : topBar() ? ipadMocks : iosMocks;
   const texts = () => isAndroid
     ? [isChrome ? 'aInstS1' : 'aInstS1Other', isChrome ? 'aInstS2' : 'aInstS2Other', 'aInstS3', 'aInstS4']
-    : [isIPad ? (newSafari ? 'instS1IPadNew' : 'instS1IPad') : safari27 ? 'instS1Ios27' : newSafari ? 'instS1New' : 'instS1Old',
+    : [topBar() ? (newSafari ? 'instS1IPadNew' : 'instS1IPad') : safari27 ? 'instS1Ios27' : newSafari ? 'instS1New' : 'instS1Old',
       'instS2', newSafari ? 'instS3New' : 'instS3Old', 'instS4'];
 
   function renderInstall() {
-    const n = mocks.length;
+    const mocks = getMocks(), n = mocks.length;
     const ptr = $('instPointer');
     $('instList').innerHTML = texts().map((k, i) => `<li data-i="${i}" class="${!instDone && i === instStep ? 'on' : ''}"><span>${t(k)}</span></li>`).join('');
     if (instDone) {
@@ -567,8 +572,8 @@
     }
     // On iPhone Safari the button is in the bottom bar: point at it. On iPad (up to
     // Safari 18) Share is in the top toolbar, so point up at it; newer iPad layouts vary.
-    ptr.toggleAttribute('hidden', !(instStep === 0 && isSafari && (!isIPad || !newSafari)));
-    ptr.setAttribute('class', isIPad ? 'ipad' : safari27 ? 'menu27' : newSafari ? 'right' : 'center');
+    ptr.toggleAttribute('hidden', !(instStep === 0 && isSafari && (!topBar() || !newSafari)));
+    ptr.setAttribute('class', topBar() ? (isIPad ? 'ipad' : 'land') : safari27 ? 'menu27' : newSafari ? 'right' : 'center');
   }
   const cardHTML = $('instCard').innerHTML;
   function restoreCard() { $('instCard').innerHTML = cardHTML; wireInstall(); }
@@ -578,8 +583,9 @@
     if (instDone) { instDone = false; restoreCard(); }
     instStep = +li.dataset.i; renderInstall();
   };
+  landscapeQ.addEventListener('change', () => { if (!$('installView').hidden) renderInstall(); });
   function go(d) {
-    const n = mocks.length;
+    const n = getMocks().length;
     if (instStep + d >= n) { instDone = true; }
     else instStep = Math.max(0, instStep + d);
     renderInstall();
