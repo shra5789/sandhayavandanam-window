@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 const ece = createRequire(import.meta.url)('http_ece');
 import { encryptPayload, generateVapidKeys, sendPush, b64u } from '../worker/push.js';
-import { remindersFor, message } from '../worker/reminders.js';
+import { remindersFor, message, ttlFor } from '../worker/reminders.js';
 
 function browserSubscription() {
   const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
@@ -67,4 +67,15 @@ test('each reminder gets its own notification tag', () => {
   const rs = remindersFor(sub, Date.parse('2026-12-18T12:00:00Z'));
   const tags = rs.map((r) => message(r, sub).tag);
   assert.equal(new Set(tags).size, tags.length);
+});
+
+test('reminders expire before the next one is due', () => {
+  const sub = { lat: 29.97, lng: -95.69, tz: 'America/Chicago', lang: 'en' };
+  const rs = remindersFor(sub, Date.parse('2026-12-18T12:00:00Z')).slice(0, 3);
+  const [r30, r15, r0] = rs;
+  assert.deepEqual(rs.map((r) => r.minutes), [30, 15, 0]);
+  assert.ok(r30.at + ttlFor(r30) * 1000 < r15.at, '30-min reminder must expire before the 15-min one');
+  assert.ok(r15.at + ttlFor(r15) * 1000 < r0.at, '15-min reminder must expire before the 0-min one');
+  assert.ok(r0.at + ttlFor(r0) * 1000 <= +r0.sandhya.end, '0-min reminder lasts until the window ends');
+  assert.equal(message(r30, sub).group, message(r0, sub).group);
 });

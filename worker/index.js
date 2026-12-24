@@ -3,7 +3,7 @@
 // the exact moment of each reminder (30, 15 and 0 minutes before uttama kāla).
 import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, sendPush } from './push.js';
-import { remindersFor, message, testMessage } from './reminders.js';
+import { remindersFor, message, testMessage, ttlFor } from './reminders.js';
 import '../public/i18n.js';
 
 const json = (data, status = 200) =>
@@ -15,11 +15,11 @@ const LOG_MAX = 10;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Send a push, retrying briefly when the push service is busy or unreachable. */
-async function deliver(subscription, payload, vapid, subject) {
+async function deliver(subscription, payload, vapid, subject, opts) {
   let res;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      res = await sendPush(subscription, payload, vapid, subject);
+      res = await sendPush(subscription, payload, vapid, subject, opts);
       if (res.ok || res.gone || (res.status < 500 && res.status !== 429)) return res;
     } catch (e) {
       res = { ok: false, status: 0, gone: false, text: String(e && e.message || e) };
@@ -126,7 +126,7 @@ export class Scheduler extends DurableObject {
       if (!due.length) continue;
       let log = s.log || [], gone = false;
       for (const r of due) {
-        const res = await deliver(s.subscription, JSON.stringify(message(r, s)), vapid, subject);
+        const res = await deliver(s.subscription, JSON.stringify(message(r, s)), vapid, subject, { ttl: ttlFor(r), urgency: 'high' });
         if (res.gone) { gone = true; break; }
         if (!res.ok) console.log('push failed', res.status, res.text);
         log = [logEntry(r.minutes, res), ...log].slice(0, LOG_MAX);

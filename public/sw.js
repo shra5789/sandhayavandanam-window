@@ -1,4 +1,4 @@
-const CACHE = 'sandhya-v26';
+const CACHE = 'sandhya-v27';
 const ASSETS = ['./', 'index.html', 'app.js', 'i18n.js', 'sun.js', 'schedule.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'icons/icon-maskable-512.png', 'icons/badge-96.png'];
@@ -36,8 +36,22 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.title, {
     // Android draws the badge in the status bar from its alpha channel only, so it is a white silhouette.
     body: d.body, tag: d.tag, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png',
-  }));
+    data: { group: d.group, minutes: d.minutes },
+  }).then(() => tidy(d.group)));
 });
+
+// Keep one reminder per sandhyā on screen: the latest (fewest minutes to go).
+// If a delayed earlier reminder turns up after a later one, it is cleared too.
+async function tidy(group) {
+  if (!group || !self.registration.getNotifications) return;
+  try {
+    const same = (await self.registration.getNotifications())
+      .filter((n) => n.data && n.data.group === group && typeof n.data.minutes === 'number');
+    if (same.length < 2) return;
+    const keep = Math.min(...same.map((n) => n.data.minutes));
+    for (const n of same) if (n.data.minutes > keep) n.close();
+  } catch { /* older browsers: leave them */ }
+}
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

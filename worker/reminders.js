@@ -30,7 +30,23 @@ export function message(r, sub) {
     // One tag per reminder: iOS replaces a notification with the same tag silently
     // (no sound or banner), so a shared tag could swallow the 15- and 0-minute ones.
     tag: `${x.key}-${+x.start}-${r.minutes}`,
+    // Lets the phone clear this sandhyā's earlier reminder when a later one arrives.
+    group: `${x.key}-${+x.start}`,
+    minutes: r.minutes,
   };
+}
+
+/**
+ * How long the push service may hold a reminder for an unreachable phone (seconds).
+ * A reminder is only useful until the next one for the same sandhyā is due, so
+ * after that it expires instead of arriving late alongside the next one.
+ * The "now" reminder stays useful until the window ends.
+ */
+export function ttlFor(r) {
+  const i = REMIND_MIN.indexOf(r.minutes);
+  const next = REMIND_MIN[i + 1];
+  const until = next === undefined ? +r.sandhya.end : +r.sandhya.start - next * 60000;
+  return Math.max(60, Math.floor((until - r.at) / 1000) - 60);
 }
 
 export function testMessage(sub) {
