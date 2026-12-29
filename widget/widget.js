@@ -60,17 +60,19 @@ const span = (ctx, zone, a, b) => { const f = clock(ctx, zone); try { return f.f
 
 // The motif: the sun's path over the horizon, the three windows on it, a dot for now.
 function arc(ctx, s, w, h) {
-  const plan = s?.plan, rise = plan ? plan.sun.rise : 0, set = plan ? plan.sun.set : 1, D = set - rise;
-  const dip = Math.min(0.6, Math.PI * 2.5 * G / D), m = 7, Rx = w / 2 - m, Ry = (h - 2 * m) / (1 + Math.sin(dip)), cy = m + Ry, cx = w / 2;
-  const at = ms => Math.PI + Math.PI * (ms - rise) / D, pt = a => [(cx + Rx * Math.cos(a)) / w, (cy + Ry * Math.sin(a)) / h];
-  const curve = (a1, a2, steps = 24) => [["M", ...pt(a1)], ...Array.from({ length: steps }, (_, i) => ["L", ...pt(a1 + (a2 - a1) * (i + 1) / steps)])];
+  // The sun's height over the whole day, as one even wave: highest at solar noon, lowest at midnight, the same on both sides.
+  const plan = s?.plan, noon = plan ? plan.sun.noon : 0, D = plan ? plan.sun.set - plan.sun.rise : DAY / 2;
+  const m = 7, from = noon - DAY / 2, h0 = Math.cos(Math.PI * D / DAY);
+  const pt = ms => { const c = Math.cos(2 * Math.PI * (ms - noon) / DAY); return [(m + (w - 2 * m) * (ms - from) / DAY) / w, (m + (1 - c) / 2 * (h - 2 * m)) / h]; };
+  const curve = (a, b, steps) => [["M", ...pt(a)], ...Array.from({ length: steps }, (_, i) => ["L", ...pt(a + (b - a) * (i + 1) / steps)])];
   const draw = (d, color, lineWidth) => Path({ d, stroke: color, lineWidth, lineCap: "round", width: w, height: h });
-  const a0 = Math.PI - dip, a1 = 2 * Math.PI + Math.min(dip, Math.PI * 0.5 * G / D);
-  const segs = plan ? plan.items.map(x => draw(curve(Math.max(a0, at(x.start)), at(x.end), 12), x === s.focus ? HUE[x.key] : { color: INK, opacity: 0.4 }, x === s.focus ? 9 : 6)) : [];
-  const now = s && plan && ctx.now >= plan.items[0].start - G && ctx.now <= plan.items[2].end + G ? pt(Math.min(a1, Math.max(a0, at(ctx.now)))) : null;
+  const horizon = m + (1 - h0) / 2 * (h - 2 * m), rise = noon - D / 2, set = noon + D / 2;
+  const segs = plan ? plan.items.map(x => draw(curve(x.start, x.end, 12), x === s.focus ? HUE[x.key] : { color: INK, opacity: 0.45 }, x === s.focus ? 8 : 6)) : [];
+  const now = plan && ctx.now >= from && ctx.now <= from + DAY ? pt(ctx.now) : null;
   return ZStack({ align: "topLeading", width: w, height: h, label: "Sun's path and today's sandhyā windows" },
-    Rectangle({ fill: { color: INK, opacity: 0.22 }, width: w - 2 * m, height: 1.5, offset: { x: m, y: cy - 0.75 } }),
-    draw(curve(a0, a1, 48), { color: INK, opacity: 0.2 }, 4), ...segs,
+    Rectangle({ fill: { color: INK, opacity: 0.3 }, width: w, height: 1.5, offset: { x: 0, y: horizon - 0.75 } }),
+    draw(curve(from, from + DAY, 64), { color: INK, opacity: 0.14 }, 4),
+    draw(curve(rise, set, 40), { color: INK, opacity: 0.3 }, 4), ...segs,
     now ? Circle({ fill: INK, width: 12, height: 12, offset: { x: now[0] * w - 6, y: now[1] * h - 6 } }) : null);
 }
 // The hero: which sandhyā, whether it starts or ends, and the live countdown.
