@@ -60,18 +60,20 @@ const span = (ctx, zone, a, b) => { const f = clock(ctx, zone); try { return f.f
 
 // The motif: the sun's path over the horizon, the three windows on it, a dot for now.
 function arc(ctx, s, w, h) {
-  // The sun's height over the whole day, as one even wave: highest at solar noon, lowest at midnight, the same on both sides.
+  // The sun's height as an even wave, highest at solar noon. Only the part with the sandhyās shows:
+  // from an hour before the morning window to an hour after the evening one, the same span on both sides of noon.
   const plan = s?.plan, noon = plan ? plan.sun.noon : 0, D = plan ? plan.sun.set - plan.sun.rise : DAY / 2;
-  const m = 7, from = noon - DAY / 2, h0 = Math.cos(Math.PI * D / DAY);
-  const pt = ms => { const c = Math.cos(2 * Math.PI * (ms - noon) / DAY); return [(m + (w - 2 * m) * (ms - from) / DAY) / w, (m + (1 - c) / 2 * (h - 2 * m)) / h]; };
+  const m = 7, half = D / 2 + 2 * G + 60 * 60000, from = noon - half, to = noon + half;
+  const cos = ms => Math.cos(2 * Math.PI * (ms - noon) / DAY), low = cos(from);
+  const pt = ms => [(m + (w - 2 * m) * (ms - from) / (to - from)) / w, (m + (1 - cos(ms)) / (1 - low) * (h - 2 * m)) / h];
   const curve = (a, b, steps) => [["M", ...pt(a)], ...Array.from({ length: steps }, (_, i) => ["L", ...pt(a + (b - a) * (i + 1) / steps)])];
   const draw = (d, color, lineWidth) => Path({ d, stroke: color, lineWidth, lineCap: "round", width: w, height: h });
-  const horizon = m + (1 - h0) / 2 * (h - 2 * m), rise = noon - D / 2, set = noon + D / 2;
+  const rise = noon - D / 2, set = noon + D / 2, horizon = pt(rise)[1] * h;
   const segs = plan ? plan.items.map(x => draw(curve(x.start, x.end, 12), x === s.focus ? HUE[x.key] : { color: INK, opacity: 0.45 }, x === s.focus ? 8 : 6)) : [];
-  const now = plan && ctx.now >= from && ctx.now <= from + DAY ? pt(ctx.now) : null;
+  const now = plan && ctx.now >= from && ctx.now <= to ? pt(ctx.now) : null;
   return ZStack({ align: "topLeading", width: w, height: h, label: "Sun's path and today's sandhyā windows" },
     Rectangle({ fill: { color: INK, opacity: 0.3 }, width: w, height: 1.5, offset: { x: 0, y: horizon - 0.75 } }),
-    draw(curve(from, from + DAY, 64), { color: INK, opacity: 0.14 }, 4),
+    draw(curve(from, to, 64), { color: INK, opacity: 0.14 }, 4),
     draw(curve(rise, set, 40), { color: INK, opacity: 0.3 }, 4), ...segs,
     now ? Circle({ fill: INK, width: 12, height: 12, offset: { x: now[0] * w - 6, y: now[1] * h - 6 } }) : null);
 }
