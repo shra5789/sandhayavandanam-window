@@ -82,7 +82,7 @@ const eyebrow = (ctx, s, l, glow, wide, cap = 13) => !s ? caps(l.where, {}, cap)
 // The hero, centred as in the app: eyebrow, the serif name, the countdown, the window line.
 function hero(ctx, s, l, glow, o) {
   const f = s?.focus, name = !s ? l.brand : f ? l.names[f.i] : l.noSun;
-  const line = !f ? " " : s.active ? (o.short ? l.left : fill(l.offerBefore, { t: clock(ctx, l, s.zone).format(f.end) })) : o.short ? l.kala : fill(l.uttamaRange, { r: span(ctx, l, s.zone, f.start, f.end) });
+  const line = !f ? " " : o.range ? span(ctx, l, s.zone, f.start, f.end) : s.active ? (o.short ? l.left : fill(l.offerBefore, { t: clock(ctx, l, s.zone).format(f.end) })) : o.short ? l.kala : fill(l.uttamaRange, { r: span(ctx, l, s.zone, f.start, f.end) });
   return VStack({ spacing: o.gap, align: o.align, maxWidth: "infinity", frameAlign: o.align === "leading" ? "leading" : "center" },
     ZStack({ height: 24 }, eyebrow(ctx, s, l, glow, o.wide, o.cap)),
     serif(name, o.name, { textAlign: o.align === "leading" ? "leading" : "center" }),
@@ -184,9 +184,9 @@ widget = {
     const root = { containerBackground: { linear: [bg1, bg2], from: "top", to: "bottom" }, tint: glow, color: INK, lineGap: 3, padding: 4, ...FULL };
     if (f === "small") return VStack({ ...root, spacing: 0 }, hero(ctx, s, l, glow, { align: "center", gap: 4, name: 17, count: 34, line: 13, short: true, cap: 15 }));
     if (f === "medium") {
-      const rw = 132;
+      const rw = 124;
       return HStack({ ...root, spacing: 16, align: "center" },
-        hero(ctx, s, l, glow, { align: "leading", gap: 4, name: 17, count: 34, line: 13, short: true, cap: 15 }),
+        hero(ctx, s, l, glow, { align: "leading", gap: 4, name: 17, count: 34, line: 13, short: true, range: true, cap: 15 }),
         s?.late ? banner(ctx, s, l, rw) : VStack({ spacing: 0, width: rw }, (s?.plan?.items || []).filter(x => x !== s.focus).map(x => row(ctx, s, l, x, room / 2, true))));
     }
     const big = { align: "center", gap: 4, name: 28, count: 48, line: 15, wide: true, cap: 15 };
